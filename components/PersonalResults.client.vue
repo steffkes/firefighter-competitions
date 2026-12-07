@@ -1,6 +1,16 @@
 <template>
   <PersonalResultsNavigation :name="name" :year="year" :years="years" />
 
+  <div v-if="summary" class="season-summary box">
+    <p class="heading has-text-centered mb-3">Saison {{ year }}</p>
+    <div class="tiles">
+      <div v-for="tile in summary" class="tile-item has-text-centered">
+        <p class="heading">{{ tile.label }}</p>
+        <p class="title is-4" :title="tile.title">{{ tile.value }}</p>
+      </div>
+    </div>
+  </div>
+
   <table
     v-if="Object.values(groupedResults).length"
     class="table is-striped is-fullwidth"
@@ -21,6 +31,15 @@
                 <time :datetime="isoDuration(result.duration)">{{
                   formatDuration(result.duration)
                 }}</time>
+                <span
+                  v-if="result.progression?.is_personal_best"
+                  class="tag is-success is-light ml-2"
+                  :title="
+                    'schneller als die bisherige Bestzeit von ' +
+                    result.progression.best.year
+                  "
+                  >Bestzeit {{ diffTo(result, result.progression.best) }}</span
+                >
                 <template v-if="result.names.length">
                   (<template v-for="(name, index) in result.names">
                     <template v-if="index">, </template>
@@ -33,6 +52,32 @@
                     ></template
                   >)
                 </template>
+
+                <p
+                  v-if="result.progression?.previous"
+                  class="is-size-7 has-text-grey"
+                >
+                  {{ result.progression.previous.year }}:
+                  {{ formatDuration(result.progression.previous.duration) }}
+                  <template
+                    v-if="
+                      !result.progression.is_personal_best ||
+                      result.progression.best.year !=
+                        result.progression.previous.year
+                    "
+                  >
+                    ({{ diffTo(result, result.progression.previous) }})
+                  </template>
+                  <template
+                    v-if="
+                      result.progression.best.year !=
+                      result.progression.previous.year
+                    "
+                  >
+                    · Bestzeit {{ result.progression.best.year }}:
+                    {{ formatDuration(result.progression.best.duration) }}
+                  </template>
+                </p>
 
                 <div
                   v-if="result.ranks.length"
@@ -81,7 +126,13 @@
 </template>
 
 <script setup>
-import { formatDuration, isoDuration } from "../util";
+import {
+  durationSeconds,
+  flag,
+  formatDuration,
+  formatSecondsDiff,
+  isoDuration,
+} from "../util";
 
 const { name, year } = defineProps(["name", "year"]);
 
@@ -115,9 +166,85 @@ const groupedResults = computed(() =>
   }, {}),
 );
 
+// "−26,3 s" from an earlier result to this one
+const diffTo = (result, earlier) =>
+  formatSecondsDiff(
+    durationSeconds(result.duration) - durationSeconds(earlier.duration),
+  );
+
+// the tiles on top: a count of 0 is left out, except for the competitions
+const summary = computed(() => {
+  const items = Object.values(groupedResults.value).filter(
+    (item) => item.competition,
+  );
+  if (!items.length) {
+    return null;
+  }
+
+  // each competition counts once, at its best overall rank
+  const bestTotalRanks = items
+    .map((item) =>
+      Math.min(
+        ...item.results.flatMap(({ ranks }) =>
+          ranks.filter(({ type }) => type == "total").map(({ rank }) => rank),
+        ),
+      ),
+    )
+    .filter(Number.isFinite);
+  const countries = [
+    ...new Set(
+      items
+        .map((item) => item.competition.location?.country_code)
+        .filter(Boolean),
+    ),
+  ];
+  const personalBests = results.filter(
+    ({ progression }) => progression?.is_personal_best,
+  ).length;
+
+  return [
+    { label: "Wettkämpfe", value: items.length },
+    {
+      label: "Siege",
+      value: bestTotalRanks.filter((rank) => rank == 1).length,
+    },
+    {
+      label: "Podestplätze",
+      value: bestTotalRanks.filter((rank) => rank <= 3).length,
+    },
+    {
+      label: countries.length == 1 ? "Land" : "Länder",
+      value: countries.map(flag).join(" "),
+      title: countries.join(", "),
+    },
+    { label: "Neue Bestzeiten", value: personalBests },
+  ].filter(({ label, value }) => label == "Wettkämpfe" || value);
+});
+
 const rankColors = {
   1: "#C9B037", // 🥇
   2: "#B4B4B4", // 🥈
   3: "#AD8A56", // 🥉
 };
 </script>
+
+<style scoped>
+/* side by side on desktop, wrapping into rows of three on phones */
+.season-summary .tiles {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-around;
+  row-gap: 1rem;
+}
+.season-summary .tile-item {
+  flex: 1 0 30%;
+}
+@media screen and (min-width: 769px) {
+  .season-summary .tile-item {
+    flex-basis: 0;
+  }
+}
+.season-summary .title {
+  white-space: nowrap;
+}
+</style>

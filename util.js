@@ -43,3 +43,36 @@ export const isoDuration = (duration) => {
     "S"
   );
 };
+
+// "00:07:10.3" → 430.3, null for anything that is not a time
+export const durationSeconds = (duration) => {
+  const match = String(duration ?? "")
+    .trim()
+    .match(durationPattern);
+  if (!match) {
+    return null;
+  }
+  const [, hours, minutes, seconds, fraction] = match;
+  return (
+    parseInt(hours || 0, 10) * 3600 +
+    parseInt(minutes, 10) * 60 +
+    parseFloat(seconds + "." + (fraction || 0))
+  );
+};
+
+// difference in seconds with one decimal and a German comma: "−26,3 s",
+// differences of a minute or more as "−1:02,4"
+export const formatSecondsDiff = (diff) => {
+  const tenths = Math.round(Math.abs(diff) * 10);
+  const sign = diff < 0 ? "−" : "+";
+  const minutes = Math.floor(tenths / 600);
+  const seconds = ((tenths % 600) / 10).toFixed(1).replace(".", ",");
+  return minutes
+    ? sign + minutes + ":" + seconds.padStart(4, "0")
+    : sign + seconds + " s";
+};
+
+export const flag = (countryCode) =>
+  String(countryCode ?? "")
+    .toUpperCase()
+    .replace(/./g, (char) => String.fromCodePoint(127397 + char.charCodeAt()));

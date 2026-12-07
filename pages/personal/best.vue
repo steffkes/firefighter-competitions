@@ -23,7 +23,7 @@
       </ul>
     </div>
 
-    <div>foo</div>
+    <PersonalBests :name="name"></PersonalBests>
   </div>
 
   <footer class="footer mt-6">
@@ -68,15 +68,21 @@
 
 <script setup>
 definePageMeta({
-  path: "/persoenlich/:name/real-bestzeiten",
+  path: "/persoenlich/:name/bestzeiten/alle",
 });
 
 const { name: route_name, params } = useRoute();
 const { name } = params;
 
 const custom_name = ref("");
+const handleForm = async (event) => {
+  await navigateTo({
+    name: route_name,
+    params: { ...params, name: custom_name.value },
+  });
+};
 
 useSeoMeta({
-  title: name + ": Persönliche Bestzeiten (real)",
+  title: name + ": Persönliche Bestzeiten (alle Jahre)",
 });
 </script>
