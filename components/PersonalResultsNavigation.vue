@@ -1,6 +1,6 @@
 <template>
   <nav
-    v-if="shownYears.length > 1"
+    v-if="years.length"
     class="pagination is-small is-centered"
     role="navigation"
   >
@@ -16,6 +16,14 @@
           >{{ i }}</NuxtLink
         >
       </li>
+      <li>
+        <NuxtLink
+          :to="{ name: 'personal-best', params: { name } }"
+          class="pagination-link"
+          :class="{ 'is-current': !year }"
+          >Alle Jahre</NuxtLink
+        >
+      </li>
     </ul>
   </nav>
 </template>
@@ -25,6 +33,8 @@ const props = defineProps(["name", "year", "years"]);
 
 // the years with results, plus the one shown right now even if it is empty
 const shownYears = computed(() =>
-  [...new Set([...props.years, String(props.year)])].sort(),
+  [
+    ...new Set([...props.years, ...(props.year ? [String(props.year)] : [])]),
+  ].sort(),
 );
 </script>
