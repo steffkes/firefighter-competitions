@@ -27,13 +27,19 @@ WHERE $1 = ANY(names)`,
   );
   await client.end();
 
-  return result.rows
-    .filter(({ competition_id }) =>
-      competitions[competition_id]?.date?.start?.startsWith(requestedYear),
-    )
+  const yearOf = ({ competition_id }) =>
+    competitions[competition_id]?.date?.start?.substring(0, 4);
+
+  // every year this person has results in, for the year navigation
+  const years = [...new Set(result.rows.map(yearOf).filter(Boolean))].sort();
+
+  const results = result.rows
+    .filter((row) => yearOf(row) == requestedYear)
     .toSorted((a, b) =>
       competitions[a.competition_id].date.start.localeCompare(
         competitions[b.competition_id].date.start,
       ),
     );
+
+  return { years, results };
 });

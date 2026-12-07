@@ -1,14 +1,18 @@
 <template>
-  <nav class="pagination is-small is-centered" role="navigation">
+  <nav
+    v-if="shownYears.length > 1"
+    class="pagination is-small is-centered"
+    role="navigation"
+  >
     <ul class="pagination-list">
-      <li v-for="i in [2022, 2023, 2024, 2025]">
+      <li v-for="i in shownYears">
         <NuxtLink
           :to="{
-            name: route_name,
-            params: { ...params, year: i },
+            name: 'personal-results',
+            params: { name, year: i },
           }"
           class="pagination-link"
-          :class="{ 'is-current': i == params.year }"
+          :class="{ 'is-current': i == year }"
           >{{ i }}</NuxtLink
         >
       </li>
@@ -17,5 +21,10 @@
 </template>
 
 <script setup>
-defineProps(["route_name", "params"]);
+const props = defineProps(["name", "year", "years"]);
+
+// the years with results, plus the one shown right now even if it is empty
+const shownYears = computed(() =>
+  [...new Set([...props.years, String(props.year)])].sort(),
+);
 </script>

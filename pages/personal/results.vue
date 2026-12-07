@@ -23,17 +23,7 @@
       </ul>
     </div>
 
-    <PersonalResultsNavigation
-      :route_name="route_name"
-      :params="params"
-    ></PersonalResultsNavigation>
-
     <PersonalResults :name="name" :year="year"></PersonalResults>
-
-    <PersonalResultsNavigation
-      :route_name="route_name"
-      :params="params"
-    ></PersonalResultsNavigation>
   </div>
 
   <footer class="footer mt-6">

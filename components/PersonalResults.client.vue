@@ -1,4 +1,6 @@
 <template>
+  <PersonalResultsNavigation :name="name" :year="year" :years="years" />
+
   <table
     v-if="Object.values(groupedResults).length"
     class="table is-striped is-fullwidth"
@@ -16,7 +18,9 @@
             </div>
             <div class="column">
               <div v-for="result in item.results" class="mb-2">
-                <time :duration="result.duration">{{ result.duration }}</time>
+                <time :datetime="isoDuration(result.duration)">{{
+                  formatDuration(result.duration)
+                }}</time>
                 <template v-if="result.names.length">
                   (<template v-for="(name, index) in result.names">
                     <template v-if="index">, </template>
@@ -55,18 +59,31 @@
   <article v-else class="message">
     <div class="message-body">
       {{ name }} hat {{ year }} (noch) keine Wettkämpfe besucht.
+      <template v-if="latestYear">
+        Zuletzt dabei war {{ name }}
+        <NuxtLink
+          :to="{
+            name: 'personal-results',
+            params: { name, year: latestYear },
+          }"
+          >{{ latestYear }}</NuxtLink
+        >.
+      </template>
     </div>
   </article>
+
+  <PersonalResultsNavigation
+    v-if="Object.values(groupedResults).length"
+    :name="name"
+    :year="year"
+    :years="years"
+  />
 </template>
 
 <script setup>
-const { name, year } = defineProps(["name", "year"]);
+import { formatDuration, isoDuration } from "../util";
 
-const formatDate = (date) =>
-  new Date(date).toLocaleDateString("de-DE", {
-    month: "2-digit",
-    day: "2-digit",
-  });
+const { name, year } = defineProps(["name", "year"]);
 
 const competitions = Object.fromEntries(
   (await $fetch("/api/competitions")).map((competition) => [
@@ -75,9 +92,11 @@ const competitions = Object.fromEntries(
   ]),
 );
 
-const results = await $fetch(
+const { years, results } = await $fetch(
   "/api/personal-results/" + encodeURIComponent(name.trim()) + "/" + year,
 );
+
+const latestYear = years.at(-1);
 
 const filteredNames = (names) => names.filter((item) => item != name.trim());
 
