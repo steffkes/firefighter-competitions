@@ -172,20 +172,42 @@
           </p>
         </div>
 
-        <footer class="footer page-footer mt-5 mx-4 mb-4 px-4 py-5">
-          <div class="content has-text-centered">
-            <p>
-              Dieser Kalender ist ein Angebot von
-              <a href="https://gelungen.es"><strong>gelungen.es</strong></a
-              >.
-            </p>
-            <p>
-              Fragen zum Kalender? Melde dich gerne bei
-              <strong>Stefan</strong>:<br />
-              <a href="tel:004916097048114">📞 0160 970 48 114</a>&nbsp;
-              <a href="mailto:stefan@mathe.is">✉️ stefan@mathe.is</a>
-            </p>
-          </div>
+        <footer class="footer p-0 kontakt-footer mt-5 mx-4 mb-4">
+          <section class="section px-0 pt-5 pb-0">
+            <div class="columns is-mobile">
+              <div class="column is-4-mobile is-3-tablet">
+                <img src="/stefan.jpg" alt="Bild Stefan Matheis" />
+              </div>
+              <div class="column">
+                <p>
+                  Dieser Kalender ist ein Angebot von
+                  <a href="https://www.gelungen.es"
+                    ><strong>gelungen.es</strong></a
+                  >.
+                </p>
+                <p>Fragen zum Kalender?</p>
+                <p class="mt-4">
+                  <strong>Stefan Matheis</strong><br />
+                  <a :href="'mailto:' + mailAddress" class="kontakt"
+                    ><span>✉️</span
+                    ><span
+                      ><span class="nowrap">{{ mailLocal }}@</span><wbr /><span
+                        class="nowrap"
+                        >{{ mailDomain }}</span
+                      ></span
+                    ></a
+                  ><br />
+                  <a href="tel:004916097048114" class="kontakt"
+                    ><span>📞</span><span>+49 160 970 48 114</span></a
+                  >
+                </p>
+              </div>
+            </div>
+          </section>
+
+          <p class="has-text-right imprint">
+            <a :href="IMPRINT" class="has-text-grey-light">Impressum</a>
+          </p>
         </footer>
       </div>
 
@@ -244,8 +266,18 @@
 .filter-bar .button {
   margin-bottom: 0.25rem;
 }
-.page-footer {
-  border-radius: 6px;
+.kontakt-footer {
+  background: transparent;
+}
+.imprint {
+  padding: 1.5rem 0 0.25rem;
+}
+.kontakt {
+  display: inline-flex;
+  gap: 0.4em;
+}
+.nowrap {
+  white-space: nowrap;
 }
 .message-body .table {
   background: transparent;
@@ -309,6 +341,12 @@ const { data: competitions, error: competitionsError } = await useFetch(
 );
 
 // a fixed time zone keeps server and browser output identical
+// Das Impressum wird zentral bei Gelungenes gepflegt und gilt für alle Seiten.
+const IMPRINT = "https://www.gelungen.es/impressum";
+
+const mailAddress = "stefan@gelungen.es";
+const [mailLocal, mailDomain] = mailAddress.split("@");
+
 const lastUpdated = computed(() =>
   fetchedAt.value
     ? new Intl.DateTimeFormat("de-DE", {
