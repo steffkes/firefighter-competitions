@@ -172,43 +172,39 @@
           </p>
         </div>
 
-        <footer class="footer p-0 kontakt-footer mt-5 mx-4 mb-4">
+        <footer class="footer p-0 kontakt-footer mt-5 mx-4">
           <section class="section px-0 pt-5 pb-0">
-            <div class="columns is-mobile">
-              <div class="column is-4-mobile is-3-tablet">
-                <img src="/stefan.jpg" alt="Bild Stefan Matheis" />
-              </div>
-              <div class="column">
-                <p>
-                  Dieser Kalender ist ein Angebot von
-                  <a href="https://www.gelungen.es"
-                    ><strong>gelungen.es</strong></a
-                  >.
-                </p>
-                <p>Fragen zum Kalender?</p>
-                <p class="mt-4">
-                  <strong>Stefan Matheis</strong><br />
-                  <a :href="'mailto:' + mailAddress" class="kontakt"
-                    ><span>✉️</span
-                    ><span
-                      ><span class="nowrap">{{ mailLocal }}@</span><wbr /><span
-                        class="nowrap"
-                        >{{ mailDomain }}</span
-                      ></span
-                    ></a
-                  ><br />
-                  <a href="tel:004916097048114" class="kontakt"
-                    ><span>📞</span><span>+49 160 970 48 114</span></a
-                  >
-                </p>
-              </div>
-            </div>
+            <p>Fragen zum Kalender?</p>
+            <p class="mt-4">
+              <strong>Stefan Matheis</strong><br />
+              <a :href="'mailto:' + mailAddress" class="kontakt"
+                ><span>✉️</span
+                ><span
+                  ><span class="nowrap">{{ mailLocal }}@</span><wbr /><span
+                    class="nowrap"
+                    >{{ mailDomain }}</span
+                  ></span
+                ></a
+              ><br />
+              <a href="tel:004916097048114" class="kontakt"
+                ><span>📞</span><span>+49 160 970 48 114</span></a
+              >
+            </p>
           </section>
 
           <p class="has-text-right imprint">
             <a :href="IMPRINT" class="has-text-grey-light">Impressum</a>
           </p>
         </footer>
+
+        <div class="has-background-black">
+          <a
+            href="https://www.gelungen.es"
+            class="is-block py-5 px-4 has-text-white-bis"
+          >
+            Dieser Kalender ist ein Angebot von <strong>gelungen.es</strong>
+          </a>
+        </div>
       </div>
 
       <div class="column is-hidden-mobile page-map">
