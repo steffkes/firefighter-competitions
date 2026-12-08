@@ -175,9 +175,13 @@
         <footer class="footer page-footer mt-5 mx-4 mb-4 px-4 py-5">
           <div class="content has-text-centered">
             <p>
-              Hast du Fragen zum Kalender? Oder weißt von Wettkämpfen die hier
-              noch fehlen?<br />
-              Melde dich bitte bei <strong>Stefan</strong>:
+              Dieser Kalender ist ein Angebot von
+              <a href="https://gelungen.es"><strong>gelungen.es</strong></a
+              >.
+            </p>
+            <p>
+              Fragen zum Kalender? Melde dich gerne bei
+              <strong>Stefan</strong>:<br />
               <a href="tel:004916097048114">📞 0160 970 48 114</a>&nbsp;
               <a href="mailto:stefan@mathe.is">✉️ stefan@mathe.is</a>
             </p>
