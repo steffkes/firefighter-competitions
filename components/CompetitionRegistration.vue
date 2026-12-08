@@ -9,10 +9,24 @@
     }}</strong>
     <span v-if="parts.length" class="parts"
       ><template v-for="(part, index) in parts" :key="index"
-        ><template v-if="index && !parts[index - 1].tag"> · </template
-        ><span :class="part.tag ? ['tag', part.tag, 'mr-1'] : part.color">{{
-          part.text
-        }}</span></template
+        ><template v-if="index && !parts[index - 1].joined"> · </template
+        ><span
+          v-if="part.fill != null"
+          class="fill mr-2"
+          :title="part.text"
+          role="img"
+          :aria-label="part.text"
+          ><span
+            :style="{
+              width: `${Math.round(part.fill * 100)}%`,
+              backgroundColor: fillColor(part.fill),
+            }"
+          ></span></span
+        ><span
+          v-else
+          :class="part.tag ? ['tag', part.tag, 'mr-1'] : part.color"
+          >{{ part.text }}</span
+        ></template
       ></span
     >
   </div>
@@ -24,6 +38,30 @@
 }
 .registration > * {
   white-space: nowrap;
+}
+/* the numbers wrap between their parts on narrow screens */
+.registration > .parts {
+  white-space: normal;
+}
+.parts > span {
+  white-space: nowrap;
+}
+/* how full the event is */
+.fill {
+  display: inline-block;
+  width: 3.5rem;
+  height: 0.4rem;
+  border-radius: 0.2rem;
+  background-color: hsl(0, 0%, 88%);
+  overflow: hidden;
+  vertical-align: middle;
+}
+.fill > span {
+  display: block;
+  height: 100%;
+}
+.is-shrinking {
+  color: hsl(14, 75%, 45%);
 }
 /* on one line (popups, upcoming box), separate the two halves */
 .headline + .parts::before {
@@ -61,7 +99,11 @@
 
 <script setup>
 import { formatDate } from "../util";
-import { registrationStatus } from "../registration";
+import {
+  registrationStatus,
+  registrationTrend,
+  fillColor,
+} from "../registration";
 
 const props = defineProps({
   competition: { type: Object, required: true },
@@ -69,6 +111,7 @@ const props = defineProps({
 });
 
 const status = computed(() => registrationStatus(props.competition));
+const trend = computed(() => registrationTrend(props.competition));
 
 const headline = computed(() => {
   const { kind } = status.value || {};
@@ -84,11 +127,23 @@ const headline = computed(() => {
 const parts = computed(() => {
   const { kind, left, opens } = status.value || {};
   const count = props.competition.participants?.count;
+  const { fill, week } = trend.value || {};
   return [
     kind === "soon" &&
       props.withOpening && { text: formatDate(opens), color: "is-soon" },
-    kind === "few" && { text: `nur ${left} frei`, tag: "is-warning" },
-    kind === "open" && left && { text: `${left} frei`, tag: "is-success" },
+    kind === "few" && {
+      text: `nur ${left} frei`,
+      tag: "is-warning",
+      joined: true,
+    },
+    kind === "open" &&
+      left && { text: `${left} frei`, tag: "is-success", joined: true },
+    fill != null && {
+      text: `≈ ${Math.round(fill * 100)} % belegt`,
+      fill,
+      joined: true,
+    },
+    week < 0 && { text: `▼ ${-week} in 7 Tagen`, color: "is-shrinking" },
     count && { text: `${count} angemeldet` },
   ].filter(Boolean);
 });

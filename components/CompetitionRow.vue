@@ -22,7 +22,17 @@
         </div>
         <CompetitionRegistration
           class="registration-line"
+          :class="{ 'is-expandable': expandable, 'is-expanded': expanded }"
           :competition="competition"
+          v-bind="expandable ? expandAttrs : {}"
+          @click="expandable && (expanded = !expanded)"
+          @keydown.enter.space.prevent="expandable && (expanded = !expanded)"
+        />
+        <CompetitionTrend
+          v-if="expandable && expanded"
+          :id="`${competition.id}-trend`"
+          class="trend-panel"
+          :trend="trend"
         />
       </div>
     </td>
@@ -54,6 +64,27 @@
 .registration-line :deep(.parts)::before {
   content: none;
 }
+/* a line with a history opens its chart */
+.is-expandable :deep(*) {
+  cursor: pointer;
+}
+/* the chevron sticks to the last part, so it never wraps on its own */
+.is-expandable :deep(.parts > span:last-child)::after {
+  content: "›";
+  display: inline-block;
+  margin-left: 0.4em;
+  font-size: 1.3em;
+  line-height: 1;
+  color: hsl(0, 0%, 48%);
+  transition: transform 0.15s;
+}
+.is-expanded :deep(.parts > span:last-child)::after {
+  transform: rotate(90deg);
+}
+.trend-panel {
+  grid-column: 2;
+  margin-bottom: 0.5rem;
+}
 .date-cell {
   text-align: right;
   font-variant-numeric: tabular-nums;
@@ -84,10 +115,23 @@ tr:target {
 </style>
 
 <script setup>
-import { registrationStatus } from "../registration";
+import { registrationStatus, registrationTrend } from "../registration";
 
 const props = defineProps(["competition"]);
 const status = computed(() => registrationStatus(props.competition));
+
+// the chart of free places, once they have changed at least once
+const trend = computed(() => registrationTrend(props.competition));
+const expandable = computed(
+  () => new Set(trend.value?.series.map(({ slots }) => slots)).size >= 2,
+);
+const expanded = ref(false);
+const expandAttrs = computed(() => ({
+  role: "button",
+  tabindex: 0,
+  "aria-expanded": String(expanded.value),
+  "aria-controls": `${props.competition.id}-trend`,
+}));
 
 const getDateFromDate = (date) => date.toISOString().substring(0, 10);
 
