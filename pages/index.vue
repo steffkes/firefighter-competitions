@@ -174,7 +174,10 @@
 
         <footer class="footer p-0 kontakt-footer mt-5 mx-4">
           <section class="section px-0 pt-5 pb-0">
-            <p>Fragen zum Kalender?</p>
+            <p>
+              Hast du Fragen zum Kalender oder weißt von Wettkämpfen, die hier
+              noch fehlen?
+            </p>
             <p class="mt-4">
               <strong>Stefan Matheis</strong><br />
               <a :href="'mailto:' + mailAddress" class="kontakt"
