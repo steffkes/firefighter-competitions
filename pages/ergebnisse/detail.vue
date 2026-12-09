@@ -163,7 +163,7 @@
             @click="toggleCategory(category.key)"
           >
             <span
-              v-if="!hasAgeGroups"
+              v-if="!legendGroups(category.key).length"
               class="swatch"
               :style="{ background: categoryColor(category.key) }"
             />
@@ -254,7 +254,6 @@
                 </td>
                 <td class="nowrap">
                   <span
-                    v-if="!hasAgeGroups"
                     class="swatch"
                     :style="{ background: colorOf(result) }"
                   />
@@ -264,10 +263,6 @@
                   >
                 </td>
                 <td v-if="hasAgeGroups" class="nowrap">
-                  <span
-                    class="swatch"
-                    :style="{ background: colorOf(result) }"
-                  />
                   {{ result.age_group ?? "–" }}
                   <span v-if="result.rank.age_group" class="has-text-grey"
                     >({{ result.rank.age_group }}.)</span
@@ -459,34 +454,40 @@ const hasAgeGroups = computed(() =>
 
 // -- colour --------------------------------------------------------------------
 
-// without age groups: one hue per category (the first three categorical
-// slots, they stay apart for colour-blind readers too).
-// with age groups: the category is the strip, the colour is the age group,
-// each age group of a category gets its own clearly different hue in a
-// fixed order (youngest first); past eight the oldest share the last hue.
-// results without an age group are neutral grey
+// one hue per category (the first three categorical slots, they stay apart
+// for colour-blind readers too). within a category the age groups are steps
+// of that hue, from light (youngest) to dark (oldest), spread over the whole
+// ramp so that neighbouring groups stay clearly apart. a category without
+// age groups keeps its plain colour; a result without one in a category that
+// has them is grey
 const categoryColors = { M: "#257de0", W: "#f47230", X: "#00b894" };
 const categoryColor = (key) => categoryColors[key] ?? "#8a8a8a";
-const ageGroupColors = [
-  "#257de0", // blue
-  "#f47230", // orange
-  "#00b894", // aqua
-  "#f2a600", // yellow
-  "#ee7fac", // magenta
-  "#008a17", // green
-  "#6a4ce2", // violet
-  "#ec4647", // red
-];
+const categoryRamps = {
+  M: ["#a9cff8", "#5ea3ef", "#257de0", "#1b62bb", "#124a8f", "#0b2c58"],
+  W: ["#fcc9a3", "#f89a62", "#f47230", "#d0541a", "#9e3b0e", "#622306"],
+  X: ["#9be6d4", "#45cfac", "#00b894", "#009378", "#006b58", "#004035"],
+};
+const rampColor = (ramp, t) => {
+  const position = t * (ramp.length - 1);
+  const index = Math.min(Math.floor(position), ramp.length - 2);
+  const fraction = Math.round((position - index) * 100);
+  if (fraction == 0) return ramp[index];
+  if (fraction == 100) return ramp[index + 1];
+  return `color-mix(in oklab, ${ramp[index]}, ${ramp[index + 1]} ${fraction}%)`;
+};
 const withoutAgeGroup = "#9a9a9a";
 const ageGroupColor = (categoryKey, ageGroup) => {
-  const index = (ageGroups.value[categoryKey] || []).indexOf(ageGroup);
+  const groups = ageGroups.value[categoryKey] || [];
+  if (!groups.length) return categoryColor(categoryKey);
+  const index = groups.indexOf(ageGroup);
   if (index < 0) return withoutAgeGroup;
-  return ageGroupColors[Math.min(index, ageGroupColors.length - 1)];
+  const ramp = categoryRamps[categoryKey];
+  if (!ramp) return categoryColor(categoryKey);
+  return groups.length == 1
+    ? categoryColor(categoryKey)
+    : rampColor(ramp, index / (groups.length - 1));
 };
-const colorOf = (result) =>
-  hasAgeGroups.value
-    ? ageGroupColor(result.categoryKey, result.age_group)
-    : categoryColor(result.categoryKey);
+const colorOf = (result) => ageGroupColor(result.categoryKey, result.age_group);
 
 // a click on an age group in the legend fades all other results
 const isFocused = (category, group) =>
@@ -499,29 +500,16 @@ const toggleFocus = (category, group) => {
 
 const legendGroups = (categoryKey) => {
   const groups = ageGroups.value[categoryKey] || [];
-  const last = ageGroupColors.length - 1;
-  const items = groups.slice(0, last).map((label) => ({
+  const items = groups.map((label) => ({
     label,
     keys: [label],
     color: ageGroupColor(categoryKey, label),
   }));
-  if (groups.length > last) {
-    const rest = groups.slice(last);
-    items.push({
-      label: rest.length > 1 ? rest[0] + " – " + rest.at(-1) : rest[0],
-      keys: rest,
-      color: ageGroupColors[last],
-    });
-  }
   const unknown = results.value.some(
     (r) => r.categoryKey == categoryKey && !r.age_group,
   );
-  if (unknown) {
-    items.push({
-      label: groups.length ? "ohne AK" : "keine Altersklassen",
-      keys: [null],
-      color: withoutAgeGroup,
-    });
+  if (groups.length && unknown) {
+    items.push({ label: "ohne AK", keys: [null], color: withoutAgeGroup });
   }
   return items;
 };
