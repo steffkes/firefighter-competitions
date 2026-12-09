@@ -79,13 +79,75 @@
       </div>
     </div>
 
-    <!-- upcoming: details only -->
-    <article v-if="!isPast" class="message is-info is-light">
-      <div class="message-body">
-        Dieser Wettkampf steht noch bevor. Die Ergebnisse erscheinen hier,
-        sobald sie veröffentlicht sind.
+    <!-- upcoming: who has registered and how registrations went so far -->
+    <section v-if="!isPast">
+      <h2 class="title is-4 mb-3">Anmeldungen</h2>
+
+      <template v-if="registrations.history.length > 1">
+        <ClientOnly>
+          <RegistrationChart
+            :history="registrations.history"
+            :start="competition.date.start.substring(0, 10)"
+            :opens="competition.date.registration_opens?.substring(0, 10)"
+          />
+          <template #fallback><div class="chart-placeholder" /></template>
+        </ClientOnly>
+        <p class="is-size-7 has-text-grey mt-1 mb-4">
+          Angemeldete Teilnehmende pro Tag, laut Teilnehmerliste der
+          Veranstaltung; erfasst seit
+          {{ formatDay(registrations.history[0].day) }}.
+        </p>
+      </template>
+
+      <div v-if="trend" class="mb-5">
+        <h3 class="title is-6 mb-2">Freie Plätze</h3>
+        <CompetitionTrend :trend="trend" />
       </div>
-    </article>
+
+      <template v-if="registrations.teams.length">
+        <div class="participants-head mb-2">
+          <h3 class="title is-5 mb-0">
+            Angemeldet
+            <span class="has-text-grey has-text-weight-normal is-size-6">
+              {{ registrations.teams.length }}
+              {{ registrations.teams.length == 1 ? "Meldung" : "Meldungen" }}
+              <template v-if="people != registrations.teams.length">
+                · {{ people }} Personen</template
+              >
+            </span>
+          </h3>
+          <input
+            v-model="participantFilter"
+            class="input is-small participants-filter"
+            type="search"
+            placeholder="Name suchen"
+            aria-label="Teilnehmende nach Namen filtern"
+          />
+        </div>
+        <ul class="participants">
+          <li v-for="team in filteredTeams" :key="team.join('|')">
+            <template v-for="(name, i) in team" :key="name">
+              <template v-if="i"> & </template>
+              <NuxtLink :to="{ name: 'personal-calendar', params: { name } }">{{
+                name
+              }}</NuxtLink>
+            </template>
+          </li>
+        </ul>
+        <p v-if="!filteredTeams.length" class="has-text-grey">
+          Niemand mit „{{ participantFilter }}“ angemeldet.
+        </p>
+      </template>
+      <article v-else class="message">
+        <div class="message-body">
+          Für diesen Wettkampf kennen wir (noch) keine Teilnehmerliste.
+        </div>
+      </article>
+
+      <p class="has-text-grey is-size-7 mt-5">
+        Die Ergebnisse erscheinen hier, sobald sie veröffentlicht sind.
+      </p>
+    </section>
 
     <!-- past, but nothing in the database (yet) -->
     <article v-else-if="!results.length" class="message">
@@ -255,6 +317,7 @@
 
 <script setup>
 import { formatSeconds, parseDuration, slugify } from "../../util";
+import { registrationTrend } from "../../registration";
 
 definePageMeta({
   path: "/events/:date(\\d{6})-:location-:competition_id(rec\\w+)",
@@ -290,6 +353,35 @@ const registration = computed(() => {
 const calendarLink = computed(() =>
   isPast.value ? "/" : { path: "/", hash: "#" + competition_id },
 );
+
+// upcoming: participant list and registrations per day
+const { data: registrations } = await useFetch(
+  "/api/competition-registrations/" + competition_id,
+  {
+    default: () => ({ teams: [], history: [] }),
+    immediate: !isPast.value,
+  },
+);
+const people = computed(() =>
+  registrations.value.teams.reduce((sum, team) => sum + team.length, 0),
+);
+const participantFilter = ref("");
+const formatDay = (day) => day.split("-").reverse().join(".");
+const filteredTeams = computed(() => {
+  const term = slugify(participantFilter.value);
+  return term
+    ? registrations.value.teams.filter((team) =>
+        team.some((name) => slugify(name).includes(term)),
+      )
+    : registrations.value.teams;
+});
+// free places over time (registration_history), from /api/competitions
+const trend = computed(() => {
+  const value = registrationTrend(competition.value);
+  return value && new Set(value.series.map(({ slots }) => slots)).size >= 2
+    ? value
+    : null;
+});
 
 const { data: rawResults } = await useFetch(
   "/api/competition-results/" + competition_id,
@@ -544,6 +636,25 @@ useSeoMeta({
 }
 .info-table :deep(.tags) {
   margin: 0;
+}
+.participants-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+}
+.participants-filter {
+  max-width: 14rem;
+}
+.participants {
+  columns: 2 18rem;
+  column-gap: 2rem;
+}
+.participants li {
+  break-inside: avoid;
+  padding: 0.15rem 0;
+  border-bottom: 1px solid #f0f0f0;
 }
 .map-placeholder {
   height: 220px;
