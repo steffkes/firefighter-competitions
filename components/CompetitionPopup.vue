@@ -20,6 +20,9 @@
         <div>
           <CompetitionName :competition="competition" />
           <CompetitionStatus :competition="competition" />
+          <NuxtLink :to="competitionPath(competition)" class="is-size-7"
+            >Details ›</NuxtLink
+          >
         </div>
       </div>
     </l-popup>
@@ -50,4 +53,5 @@
 defineProps(["competition"]);
 
 import { LMarker, LPopup } from "@vue-leaflet/vue-leaflet";
+import { competitionPath } from "../util";
 </script>

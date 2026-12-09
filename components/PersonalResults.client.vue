@@ -11,12 +11,20 @@
               <CompetitionDate :competition="item.competition" />
             </div>
             <div class="column">
-              {{ item.competition.name }}
+              <NuxtLink :to="competitionPath(item.competition, name)">{{
+                item.competition.name
+              }}</NuxtLink>
               <CompetitionTags :competition="item.competition" />
             </div>
             <div class="column">
               <div v-for="result in item.results" class="mb-2">
-                <time :duration="result.duration">{{ result.duration }}</time>
+                <NuxtLink
+                  :to="competitionPath(item.competition, name)"
+                  title="Im Ergebnis-Diagramm des Wettkampfs zeigen"
+                  ><time :duration="result.duration">{{
+                    result.duration
+                  }}</time></NuxtLink
+                >
                 <template v-if="result.names.length">
                   (<template v-for="(name, index) in result.names">
                     <template v-if="index">, </template>
@@ -60,6 +68,8 @@
 </template>
 
 <script setup>
+import { competitionPath } from "../util";
+
 const { name, year } = defineProps(["name", "year"]);
 
 const formatDate = (date) =>

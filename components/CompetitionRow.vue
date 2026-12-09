@@ -13,6 +13,11 @@
     <td>
       <CompetitionName :competition="competition" />
       <CompetitionStatus :competition="competition" />
+      <NuxtLink
+        :to="competitionPath(competition)"
+        class="details-link is-size-7"
+        >Details ›</NuxtLink
+      >
     </td>
   </tr>
 </template>
@@ -31,6 +36,9 @@
 .is-canceled .competition-name {
   text-decoration: line-through;
 }
+.details-link {
+  display: inline-block;
+}
 tr:target {
   background-color: #00d1b2 !important;
   color: #fff;
@@ -38,6 +46,8 @@ tr:target {
 </style>
 
 <script setup>
+import { competitionPath } from "../util";
+
 defineProps(["competition"]);
 
 const getDateFromDate = (date) => date.toISOString().substring(0, 10);
