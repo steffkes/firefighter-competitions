@@ -143,63 +143,47 @@
         Kein Ergebnis für „{{ highlight }}“ gefunden.
       </div>
 
-      <!-- controls: colour mode + category toggles, one row above the charts -->
-      <div class="controls mb-3">
-        <div class="buttons has-addons mb-0">
+      <!-- legend, one row per category: the category name hides / shows it,
+           the age groups (when the results have them) carry the colours -->
+      <div class="legend mb-3">
+        <div
+          v-for="category in categories"
+          :key="category.key"
+          class="legend-row"
+          :class="{ 'is-off': hiddenCategories.includes(category.key) }"
+        >
           <button
-            class="button is-small"
-            :class="{ 'is-dark is-selected': colorMode == 'category' }"
-            @click="colorMode = 'category'"
-          >
-            Farbe: Kategorie
-          </button>
-          <button
-            class="button is-small"
-            :class="{ 'is-dark is-selected': colorMode == 'age_group' }"
-            :disabled="!hasAgeGroups"
-            :title="hasAgeGroups ? '' : 'Keine Altersklassen in den Daten'"
-            @click="colorMode = 'age_group'"
-          >
-            Altersklasse
-          </button>
-        </div>
-        <div class="legend">
-          <button
-            v-for="category in categories"
-            :key="category.key"
-            class="legend-item"
-            :class="{ 'is-off': hiddenCategories.includes(category.key) }"
+            class="legend-item legend-category"
             :aria-pressed="!hiddenCategories.includes(category.key)"
+            :title="
+              hiddenCategories.includes(category.key)
+                ? 'Einblenden'
+                : 'Ausblenden'
+            "
             @click="toggleCategory(category.key)"
           >
             <span
+              v-if="!hasAgeGroups"
               class="swatch"
               :style="{ background: categoryColor(category.key) }"
             />
             {{ category.label }}
           </button>
+          <template v-if="hasAgeGroups">
+            <button
+              v-for="group in legendGroups(category.key)"
+              :key="group.label"
+              class="legend-item"
+              :class="{ 'is-focused': isFocused(category.key, group) }"
+              :aria-pressed="isFocused(category.key, group)"
+              title="Nur diese Altersklasse betonen"
+              @click="toggleFocus(category.key, group)"
+            >
+              <span class="swatch" :style="{ background: group.color }" />
+              {{ group.label }}
+            </button>
+          </template>
         </div>
-      </div>
-      <div v-if="colorMode == 'age_group'" class="legend mb-3">
-        <template v-for="category in visibleCategories" :key="category.key">
-          <span
-            v-for="(group, index) in ageGroups[category.key]"
-            :key="category.key + group"
-            class="legend-item is-static"
-          >
-            <span
-              class="swatch"
-              :style="{
-                background: shade(
-                  category.key,
-                  index,
-                  ageGroups[category.key].length,
-                ),
-              }"
-            />
-            {{ group }}
-          </span>
-        </template>
       </div>
 
       <div v-for="type in types" :key="type" class="mb-5">
@@ -270,6 +254,7 @@
                 </td>
                 <td class="nowrap">
                   <span
+                    v-if="!hasAgeGroups"
                     class="swatch"
                     :style="{ background: colorOf(result) }"
                   />
@@ -279,6 +264,10 @@
                   >
                 </td>
                 <td v-if="hasAgeGroups" class="nowrap">
+                  <span
+                    class="swatch"
+                    :style="{ background: colorOf(result) }"
+                  />
                   {{ result.age_group ?? "–" }}
                   <span v-if="result.rank.age_group" class="has-text-grey"
                     >({{ result.rank.age_group }}.)</span
@@ -375,6 +364,9 @@ const typeLabels = {
 };
 const typeLabel = (type) => typeLabels[type] ?? type;
 
+// { category, label, keys } of the age group picked in the legend
+const focus = ref(null);
+
 const results = computed(() =>
   (rawResults.value || [])
     .map((result, index) => ({
@@ -385,6 +377,12 @@ const results = computed(() =>
       highlighted:
         !!highlight.value &&
         result.names.some((name) => slugify(name) == highlight.value),
+      faded:
+        !!focus.value &&
+        !(
+          (result.category ?? "–") == focus.value.category &&
+          focus.value.keys.includes(result.age_group ?? null)
+        ),
     }))
     .filter(({ seconds }) => seconds)
     .sort((a, b) => a.seconds - b.seconds),
@@ -454,36 +452,78 @@ const ageGroups = computed(() =>
     ]),
   ),
 );
+// as soon as any result has an age group, colours show age groups
 const hasAgeGroups = computed(() =>
-  Object.values(ageGroups.value).some((groups) => groups.length > 1),
+  Object.values(ageGroups.value).some((groups) => groups.length),
 );
 
 // -- colour --------------------------------------------------------------------
 
-// one hue per category (first three categorical slots, they stay apart for
-// colour-blind readers too); age groups are light -> dark steps of that hue
+// without age groups: one hue per category (the first three categorical
+// slots, they stay apart for colour-blind readers too).
+// with age groups: the category is the strip, the colour is the age group,
+// each age group of a category gets its own clearly different hue in a
+// fixed order (youngest first); past eight the oldest share the last hue.
+// results without an age group are neutral grey
 const categoryColors = { M: "#257de0", W: "#f47230", X: "#00b894" };
 const categoryColor = (key) => categoryColors[key] ?? "#8a8a8a";
-const shade = (key, index, total) => {
-  if (total < 2) return categoryColor(key);
-  const t = index / (total - 1); // 0 = youngest
-  const mix =
-    t < 0.5
-      ? `#ffffff ${Math.round((0.5 - t) * 70)}%`
-      : `#0b1526 ${Math.round((t - 0.5) * 70)}%`;
-  return `color-mix(in oklab, ${categoryColor(key)}, ${mix})`;
+const ageGroupColors = [
+  "#257de0", // blue
+  "#f47230", // orange
+  "#00b894", // aqua
+  "#f2a600", // yellow
+  "#ee7fac", // magenta
+  "#008a17", // green
+  "#6a4ce2", // violet
+  "#ec4647", // red
+];
+const withoutAgeGroup = "#9a9a9a";
+const ageGroupColor = (categoryKey, ageGroup) => {
+  const index = (ageGroups.value[categoryKey] || []).indexOf(ageGroup);
+  if (index < 0) return withoutAgeGroup;
+  return ageGroupColors[Math.min(index, ageGroupColors.length - 1)];
 };
-const colorMode = ref("category");
-const colorOf = (result) => {
-  if (colorMode.value == "category" || !result.age_group) {
-    return categoryColor(result.categoryKey);
+const colorOf = (result) =>
+  hasAgeGroups.value
+    ? ageGroupColor(result.categoryKey, result.age_group)
+    : categoryColor(result.categoryKey);
+
+// a click on an age group in the legend fades all other results
+const isFocused = (category, group) =>
+  focus.value?.category == category && focus.value?.label == group.label;
+const toggleFocus = (category, group) => {
+  focus.value = isFocused(category, group)
+    ? null
+    : { category, label: group.label, keys: group.keys };
+};
+
+const legendGroups = (categoryKey) => {
+  const groups = ageGroups.value[categoryKey] || [];
+  const last = ageGroupColors.length - 1;
+  const items = groups.slice(0, last).map((label) => ({
+    label,
+    keys: [label],
+    color: ageGroupColor(categoryKey, label),
+  }));
+  if (groups.length > last) {
+    const rest = groups.slice(last);
+    items.push({
+      label: rest.length > 1 ? rest[0] + " – " + rest.at(-1) : rest[0],
+      keys: rest,
+      color: ageGroupColors[last],
+    });
   }
-  const groups = ageGroups.value[result.categoryKey] || [];
-  return shade(
-    result.categoryKey,
-    groups.indexOf(result.age_group),
-    groups.length,
+  const unknown = results.value.some(
+    (r) => r.categoryKey == categoryKey && !r.age_group,
   );
+  if (unknown) {
+    items.push({
+      label: groups.length ? "ohne AK" : "keine Altersklassen",
+      keys: [null],
+      color: withoutAgeGroup,
+    });
+  }
+  return items;
 };
 
 // -- misc ------------------------------------------------------------------------
@@ -552,17 +592,32 @@ useSeoMeta({
   margin-right: 0.3em;
   vertical-align: baseline;
 }
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 0.5rem 1rem;
-}
 .legend {
+  font-size: 0.85rem;
+}
+.legend-row {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.25rem 0.75rem;
-  font-size: 0.85rem;
+  align-items: baseline;
+  gap: 0.1rem 0.75rem;
+}
+.legend-category {
+  font-weight: 600;
+  min-width: 4.5rem;
+  text-align: left;
+}
+.legend-item.is-focused {
+  font-weight: 700;
+  text-decoration: underline;
+}
+.legend-row.is-off .legend-item {
+  color: #999;
+}
+.legend-row.is-off .legend-category {
+  text-decoration: line-through;
+}
+.legend-row.is-off .swatch {
+  opacity: 0.3;
 }
 .legend-item {
   background: none;
@@ -574,13 +629,6 @@ useSeoMeta({
 }
 .legend-item.is-static {
   cursor: default;
-}
-.legend-item.is-off {
-  color: #999;
-  text-decoration: line-through;
-}
-.legend-item.is-off .swatch {
-  opacity: 0.3;
 }
 .results-table tbody tr {
   cursor: pointer;

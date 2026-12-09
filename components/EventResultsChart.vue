@@ -50,7 +50,7 @@
           :r="radius"
           :fill="colorOf(dot.result)"
           class="dot"
-          :class="{ 'is-dimmed': hasHighlight && !dot.result.highlighted }"
+          :class="{ 'is-dimmed': dot.result.faded }"
         />
         <!-- hit targets bigger than the dots -->
         <circle
@@ -152,7 +152,6 @@ onBeforeUnmount(() => observer?.disconnect());
 const hovered = ref(null);
 const margin = { left: 4, right: 12 };
 const radius = computed(() => (width.value < 600 ? 3.5 : 4.5));
-const hasHighlight = computed(() => props.results.some((r) => r.highlighted));
 
 // the axis spans every result of this type, so hiding a category never rescales
 const domain = computed(() => {
@@ -294,7 +293,7 @@ svg {
   transition: opacity 0.15s;
 }
 .dot.is-dimmed {
-  opacity: 0.5;
+  opacity: 0.15;
 }
 .dot.is-highlighted {
   stroke: #191919;
