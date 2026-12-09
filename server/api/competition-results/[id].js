@@ -1,8 +1,9 @@
 import pg from "pg";
 
 // all results of one competition, read from the same `results` table as the
-// personal results pages. category and age group are not columns of their own:
-// the data loader keeps them as the labels of the category / age_group ranks
+// personal results pages. category and age group come from their own columns
+// once the data loader writes them; until then from the labels of the
+// category / age_group ranks (a result without such a rank has none)
 export default defineEventHandler(async (event) => {
   const id = getRouterParam(event, "id");
   if (!/^rec\w+$/.test(id)) {
@@ -15,8 +16,13 @@ export default defineEventHandler(async (event) => {
   await client.connect();
   let rows;
   try {
+    const { rows: columns } = await client.query(
+      `SELECT column_name FROM information_schema.columns
+WHERE table_name = 'results' AND column_name IN ('category', 'age_group')`,
+    );
+    const extra = columns.map(({ column_name }) => ", " + column_name).join("");
     ({ rows } = await client.query(
-      `SELECT duration, type, names, ranks
+      `SELECT duration, type, names, ranks${extra}
 FROM results
 WHERE competition_id = $1`,
       [id],
@@ -25,14 +31,14 @@ WHERE competition_id = $1`,
     await client.end();
   }
 
-  return rows.map(({ duration, type, names, ranks }) => {
+  return rows.map(({ duration, type, names, ranks, ...columns }) => {
     const rank = Object.fromEntries((ranks || []).map((r) => [r.type, r]));
     return {
       duration,
       type,
       names: names || [],
-      category: rank.category?.label ?? null,
-      age_group: rank.age_group?.label ?? null,
+      category: columns.category ?? rank.category?.label ?? null,
+      age_group: columns.age_group ?? rank.age_group?.label ?? null,
       rank: {
         total: rank.total?.rank ?? null,
         category: rank.category?.rank ?? null,
