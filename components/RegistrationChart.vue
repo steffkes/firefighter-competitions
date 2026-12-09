@@ -52,6 +52,27 @@
         </text>
       </g>
 
+      <g v-if="limit" class="limit">
+        <line
+          :x1="margin.left"
+          :x2="width - margin.right"
+          :y1="y(limit.value)"
+          :y2="y(limit.value)"
+        />
+        <text
+          :x="width - margin.right - 4"
+          :y="y(limit.value) + 14"
+          text-anchor="end"
+        >
+          Limit {{ limit.value }} ·
+          {{
+            limit.left
+              ? `${limit.left} ${limit.left == 1 ? "Platz" : "Plätze"} frei`
+              : "ausgebucht"
+          }}
+        </text>
+      </g>
+
       <path :d="area" class="area" />
       <path :d="line" class="line" />
       <circle :cx="x(last.day)" :cy="y(last.count)" r="4" class="last" />
@@ -102,6 +123,8 @@ const props = defineProps({
   start: { type: String, required: true },
   opens: { type: String, default: null },
   ariaLabel: { type: String, default: "Anmeldungen im Verlauf" },
+  // { value, left }: the most participants there can be, when known
+  limit: { type: Object, default: null },
 });
 
 const root = ref(null);
@@ -137,7 +160,14 @@ const x = (day) => {
 };
 
 const max = computed(() => {
-  const top = Math.max(1, ...props.history.map(({ count }) => count));
+  // some room above the line (and the limit), clear of the marks' labels
+  const top =
+    1.12 *
+    Math.max(
+      1,
+      props.limit?.value || 0,
+      ...props.history.map(({ count }) => count),
+    );
   const step =
     [1, 2, 5, 10, 20, 25, 50, 100, 200, 250, 500].find((s) => top / s <= 4) ||
     1000;
@@ -250,6 +280,15 @@ svg {
 }
 .mark text {
   fill: #4a4a4a;
+  font-weight: 600;
+}
+.limit line {
+  stroke: #e0403a;
+  stroke-width: 1.5;
+  stroke-dasharray: 6 4;
+}
+.limit text {
+  fill: #c0302a;
   font-weight: 600;
 }
 .area {

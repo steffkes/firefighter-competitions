@@ -89,20 +89,22 @@
             :history="history"
             :start="competition.date.start.substring(0, 10)"
             :opens="competition.date.registration_opens?.substring(0, 10)"
+            :limit="limit"
           />
           <template #fallback><div class="chart-placeholder" /></template>
         </ClientOnly>
-        <p class="is-size-7 has-text-grey mt-1 mb-4">
+        <p class="is-size-7 has-text-grey mt-1">
           Angemeldete Teilnehmende pro Tag, laut Teilnehmerliste der
           Veranstaltung; erfasst seit
           {{ formatDay(history[0].day) }}.
+          <template v-if="limit">
+            Das Limit ergibt sich aus den Angemeldeten und den laut Anmeldeseite
+            noch freien Plätzen.</template
+          >
         </p>
+        <p v-if="forecast" class="mt-2 mb-4">{{ forecast }}</p>
+        <div v-else class="mb-4" />
       </template>
-
-      <div v-if="trend" class="mb-5">
-        <h3 class="title is-6 mb-2">Freie Plätze</h3>
-        <CompetitionTrend :trend="trend" />
-      </div>
 
       <template v-if="registrations.teams.length">
         <div class="participants-head mb-2">
@@ -331,7 +333,7 @@
 
 <script setup>
 import { formatSeconds, parseDuration, slugify } from "../../util";
-import { registrationTrend } from "../../registration";
+import { registrationStatus, registrationTrend } from "../../registration";
 
 definePageMeta({
   path: "/events/:date(\\d{6})-:location-:competition_id(rec\\w+)",
@@ -400,11 +402,30 @@ const filteredTeams = computed(() => {
     : registrations.value.teams;
 });
 // free places over time (registration_history), from /api/competitions
-const trend = computed(() => {
+// the limit: everyone registered plus the places still free; free places
+// count per registration (team), so they are scaled by the people per team
+const limit = computed(() => {
+  const status = registrationStatus(competition.value);
+  if (!status || !["open", "few", "closed"].includes(status.kind)) return null;
+  if (status.left == null || !registrations.value.teams.length) return null;
+  const perTeam = people.value / registrations.value.teams.length;
+  const registered = history.value.at(-1)?.count ?? people.value;
+  return {
+    value: Math.round(registered + status.left * perTeam),
+    left: status.left,
+  };
+});
+// how fast the free places go, from their history (registration-trend)
+const forecast = computed(() => {
   const value = registrationTrend(competition.value);
-  return value && new Set(value.series.map(({ slots }) => slots)).size >= 2
-    ? value
-    : null;
+  if (!value?.perDay) return null;
+  const pace = value.perDay.toLocaleString("de-DE", {
+    minimumFractionDigits: 1,
+    maximumFractionDigits: 1,
+  });
+  return value.forecast
+    ? `Bei diesem Tempo (≈ ${pace} Plätze pro Tag) voraussichtlich ausgebucht: ${value.forecast.label}.`
+    : `Bei diesem Tempo (≈ ${pace} Plätze pro Tag) reichen die Plätze bis zum Wettkampf.`;
 });
 
 const { data: rawResults } = await useFetch(
