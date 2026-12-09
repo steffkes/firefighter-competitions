@@ -20,11 +20,12 @@ const fetchDatabaseData = defineCachedFunction(
     const client = new pg.Client({ connectionString: dsn });
     await client.connect();
 
-    let counts, slots;
+    let counts, slots, history;
     try {
       counts = await query(
         client,
-        `SELECT competition_id, sum(array_length(teams, 1)) as participants_count
+        `SELECT competition_id, sum(array_length(teams, 1)) as participants_count,
+  count(*) AS teams_count
 FROM participants
 GROUP BY competition_id`,
       );
@@ -33,6 +34,14 @@ GROUP BY competition_id`,
         `SELECT competition_id, label, slots
 FROM registration
 ORDER BY competition_id, label NULLS FIRST`,
+      );
+      // remaining slots per day, for the trend; optional
+      history = await query(
+        client,
+        `SELECT competition_id, day::text AS day, slots
+FROM registration_history
+WHERE day >= current_date - 60
+ORDER BY competition_id, day`,
       );
     } finally {
       await client.end();
@@ -45,6 +54,20 @@ ORDER BY competition_id, label NULLS FIRST`,
       }),
       {},
     );
+    const teamsCount = Object.fromEntries(
+      counts.rows.map((entry) => [
+        entry["competition_id"],
+        parseInt(entry["teams_count"], 10),
+      ]),
+    );
+
+    const registrationHistory = {};
+    for (const { competition_id, day, slots: amount } of history.rows) {
+      (registrationHistory[competition_id] ||= []).push({
+        day,
+        slots: Math.max(0, amount),
+      });
+    }
 
     const registration = {};
     for (const { competition_id, label, slots: amount } of slots.rows) {
@@ -56,7 +79,10 @@ ORDER BY competition_id, label NULLS FIRST`,
 
     return {
       participantsCount,
+      teamsCount,
       registration,
+      registrationHistory,
+      // the history is optional: the live database may not have it yet
       complete: counts.ok && slots.ok,
     };
   },
@@ -78,11 +104,17 @@ export default defineEventHandler(async (event) => {
 
   // Temporarily keep DB merge for participant counts until data service is ready
   let participantsCount = {};
+  let teamsCount = {};
   let registration = {};
+  let registrationHistory = {};
   try {
-    ({ participantsCount, registration } = await fetchDatabaseData(
-      config.DB_DSN,
-    ));
+    // defaults: an entry cached before teams and history existed
+    ({
+      participantsCount,
+      teamsCount = {},
+      registration,
+      registrationHistory = {},
+    } = await fetchDatabaseData(config.DB_DSN));
   } catch (error) {
     console.warn(
       "Database unavailable, serving competitions without participant counts",
@@ -97,7 +129,11 @@ export default defineEventHandler(async (event) => {
     },
     // remaining slots per category, null when the scraper doesn't know them
     registration: registration[competition.id]
-      ? { slots: registration[competition.id] }
+      ? {
+          slots: registration[competition.id],
+          teams: teamsCount[competition.id] || null,
+          history: registrationHistory[competition.id] || [],
+        }
       : null,
   }));
 });
