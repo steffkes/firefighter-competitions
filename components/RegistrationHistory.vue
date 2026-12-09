@@ -15,11 +15,6 @@
         />
         <template #fallback><div class="chart-placeholder" /></template>
       </ClientOnly>
-      <p class="is-size-7 has-text-grey mt-1">
-        Angemeldete Teilnehmende pro Tag, laut Teilnehmerliste der
-        Veranstaltung; erfasst {{ formatDay(history[0].day) }} bis
-        {{ formatDay(history.at(-1).day) }}.
-      </p>
     </div>
   </details>
 </template>
@@ -30,7 +25,6 @@ defineProps({
   history: { type: Array, required: true },
   competition: { type: Object, required: true },
 });
-const formatDay = (day) => day.split("-").reverse().join(".");
 </script>
 
 <style scoped>

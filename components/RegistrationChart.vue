@@ -61,7 +61,7 @@
         />
         <text
           :x="width - margin.right - 4"
-          :y="y(limit.value) + 14"
+          :y="y(limit.value) - 6"
           text-anchor="end"
         >
           Limit {{ limit.value }} ·
@@ -73,14 +73,31 @@
         </text>
       </g>
 
+      <g v-if="trend" class="trend">
+        <line
+          :x1="x(last.day)"
+          :y1="y(last.count)"
+          :x2="x(trend.day)"
+          :y2="y(trend.count)"
+        />
+        <circle :cx="x(trend.day)" :cy="y(trend.count)" r="3" />
+        <text
+          :x="x(trend.day) + (x(trend.day) > width - 160 ? -6 : 6)"
+          :y="y(trend.count) + (trend.full ? 16 : -8)"
+          :text-anchor="x(trend.day) > width - 160 ? 'end' : 'start'"
+        >
+          {{ trendLabel }}
+        </text>
+      </g>
+
       <path :d="area" class="area" />
       <path :d="line" class="line" />
       <circle :cx="x(last.day)" :cy="y(last.count)" r="4" class="last" />
       <text
-        :x="x(last.day) + (atEnd ? -6 : 7)"
-        :y="y(last.count) + (atEnd ? 18 : 4)"
+        :x="x(last.day) + (atEnd || trend ? -6 : 7)"
+        :y="y(last.count) + (atEnd ? 18 : trend ? -8 : 4)"
         class="last-label"
-        :text-anchor="atEnd ? 'end' : 'start'"
+        :text-anchor="atEnd || trend ? 'end' : 'start'"
       >
         {{ last.count }}
       </text>
@@ -142,6 +159,20 @@ const height = computed(() => (width.value < 600 ? 170 : 210));
 const margin = { top: 22, right: 14, bottom: 24, left: 36 };
 
 const DAY = 24 * 60 * 60 * 1000;
+const addDays = (day, days) =>
+  new Date(Date.parse(day + "T00:00:00Z") + days * DAY)
+    .toISOString()
+    .substring(0, 10);
+// "Anfang/Mitte/Ende Feb"
+const roughDay = (day) => {
+  const date = +day.substring(8, 10);
+  const part = date <= 10 ? "Anfang" : date <= 20 ? "Mitte" : "Ende";
+  const month = new Date(Date.parse(day + "T00:00:00Z")).toLocaleDateString(
+    "de-DE",
+    { month: "short", timeZone: "UTC" },
+  );
+  return `${part} ${month}`;
+};
 const time = (day) => Date.parse(day + "T00:00:00Z");
 
 const last = computed(() => props.history.at(-1));
@@ -227,6 +258,36 @@ const area = computed(
 // the "Wettkampf" mark
 const atEnd = computed(() => x(last.value.day) > width.value - 60);
 
+// the trend: the pace of the last 30 days (or as far back as we know),
+// continued from the last count up to the limit or the competition day
+const trend = computed(() => {
+  if (last.value.day >= props.start) return null;
+  const since = addDays(last.value.day, -30);
+  const from = props.history.find(({ day }) => day >= since);
+  const days = (time(last.value.day) - time(from.day)) / DAY;
+  if (days < 7) return null;
+  const perDay = (last.value.count - from.count) / days;
+  if (perDay <= 0) return null;
+  const toStart = (time(props.start) - time(last.value.day)) / DAY;
+  const toLimit = props.limit
+    ? (props.limit.value - last.value.count) / perDay
+    : Infinity;
+  if (toLimit <= toStart) {
+    const day = addDays(last.value.day, Math.ceil(toLimit));
+    return { day, count: props.limit.value, full: true };
+  }
+  return {
+    day: props.start,
+    count: Math.round(last.value.count + perDay * toStart),
+    full: false,
+  };
+});
+const trendLabel = computed(() => {
+  if (!trend.value) return null;
+  if (!trend.value.full) return `≈ ${trend.value.count} am Wettkampftag`;
+  return `ausgebucht ≈ ${roughDay(trend.value.day)}`;
+});
+
 const hovered = ref(null);
 const move = (event) => {
   const box = event.currentTarget.getBoundingClientRect();
@@ -289,6 +350,21 @@ svg {
 }
 .limit text {
   fill: #c0302a;
+  font-weight: 600;
+}
+.trend line {
+  stroke: #257de0;
+  stroke-width: 2;
+  stroke-dasharray: 2 4;
+  stroke-linecap: round;
+}
+.trend circle {
+  fill: #fff;
+  stroke: #257de0;
+  stroke-width: 2;
+}
+.trend text {
+  fill: #1b62bb;
   font-weight: 600;
 }
 .area {

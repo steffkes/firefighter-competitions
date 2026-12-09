@@ -93,17 +93,7 @@
           />
           <template #fallback><div class="chart-placeholder" /></template>
         </ClientOnly>
-        <p class="is-size-7 has-text-grey mt-1">
-          Angemeldete Teilnehmende pro Tag, laut Teilnehmerliste der
-          Veranstaltung; erfasst seit
-          {{ formatDay(history[0].day) }}.
-          <template v-if="limit">
-            Das Limit ergibt sich aus den Angemeldeten und den laut Anmeldeseite
-            noch freien Plätzen.</template
-          >
-        </p>
-        <p v-if="forecast" class="mt-2 mb-4">{{ forecast }}</p>
-        <div v-else class="mb-4" />
+        <div class="mb-5" />
       </template>
 
       <template v-if="registrations.teams.length">
@@ -333,7 +323,7 @@
 
 <script setup>
 import { formatSeconds, parseDuration, slugify } from "../../util";
-import { registrationStatus, registrationTrend } from "../../registration";
+import { registrationStatus } from "../../registration";
 
 definePageMeta({
   path: "/events/:date(\\d{6})-:location-:competition_id(rec\\w+)",
@@ -414,18 +404,6 @@ const limit = computed(() => {
     value: Math.round(registered + status.left * perTeam),
     left: status.left,
   };
-});
-// how fast the free places go, from their history (registration-trend)
-const forecast = computed(() => {
-  const value = registrationTrend(competition.value);
-  if (!value?.perDay) return null;
-  const pace = value.perDay.toLocaleString("de-DE", {
-    minimumFractionDigits: 1,
-    maximumFractionDigits: 1,
-  });
-  return value.forecast
-    ? `Bei diesem Tempo (≈ ${pace} Plätze pro Tag) voraussichtlich ausgebucht: ${value.forecast.label}.`
-    : `Bei diesem Tempo (≈ ${pace} Plätze pro Tag) reichen die Plätze bis zum Wettkampf.`;
 });
 
 const { data: rawResults } = await useFetch(
