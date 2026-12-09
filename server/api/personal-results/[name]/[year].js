@@ -1,6 +1,8 @@
 import { defineEventHandler } from "h3"; // needed for test
-import { fetchCompetitions } from "../../../utils/competitions.js";
-import pg from "pg";
+import {
+  fetchPersonalResults,
+  progressionOf,
+} from "../../../utils/personal-results.js";
 
 export default defineEventHandler(async (event) => {
   const requestedName = decodeURIComponent(
@@ -8,32 +10,21 @@ export default defineEventHandler(async (event) => {
   );
   const requestedYear = getRouterParam(event, "year");
 
-  const competitions = Object.fromEntries(
-    (await fetchCompetitions(process.env.AIRTABLE_API_KEY)).map(
-      (competition) => [competition.id, competition],
-    ),
-  );
+  const rows = await fetchPersonalResults(event, requestedName);
 
-  const client = new pg.Client({
-    connectionString: useRuntimeConfig(event)["DB_DSN"],
-  });
-  await client.connect();
+  // every year this person has results in, for the year navigation
+  const years = [...new Set(rows.map(({ year }) => year))].sort();
 
-  const result = await client.query(
-    `SELECT competition_id, duration, type, names, ranks
-FROM results
-WHERE $1 = ANY(names)`,
-    [requestedName],
-  );
-  await client.end();
+  const results = rows
+    .filter(({ year }) => year == requestedYear)
+    .map((row) => ({
+      competition_id: row.competition_id,
+      duration: row.duration,
+      type: row.type,
+      names: row.names,
+      ranks: row.ranks,
+      progression: progressionOf(row, rows),
+    }));
 
-  return result.rows
-    .filter(({ competition_id }) =>
-      competitions[competition_id]?.date?.start?.startsWith(requestedYear),
-    )
-    .toSorted((a, b) =>
-      competitions[a.competition_id].date.start.localeCompare(
-        competitions[b.competition_id].date.start,
-      ),
-    );
+  return { years, results };
 });

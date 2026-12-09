@@ -51,6 +51,34 @@
             Alle Treppenläufe und Combat Challenges für Feuerwehrleute, in
             Deutschland und darüber hinaus.
           </p>
+          <div v-if="holidaysAvailable" class="holiday-state mt-3">
+            <label class="holiday-toggle">
+              <span class="holiday-toggle-box">
+                <input
+                  type="checkbox"
+                  :checked="holidaysEnabled"
+                  @change="chooseHolidays({ enabled: $event.target.checked })"
+                />
+              </span>
+              Schulferien anzeigen
+            </label>
+            <div v-if="holidaysEnabled" class="select is-small">
+              <select
+                :value="holidayState"
+                aria-label="Bundesland"
+                @change="chooseHolidays({ state: $event.target.value })"
+              >
+                <option value="" disabled>Bundesland wählen</option>
+                <option
+                  v-for="state in states"
+                  :key="state.code"
+                  :value="state.code"
+                >
+                  {{ state.name }}
+                </option>
+              </select>
+            </div>
+          </div>
         </header>
 
         <div class="filter-bar px-4">
@@ -144,7 +172,16 @@
             </div>
           </article>
 
-          <template v-if="!competitionsError">
+          <div v-if="!competitionsError" ref="listEl" class="holiday-list">
+            <div
+              v-for="band in holidayBands"
+              :key="band.key"
+              class="holiday-band"
+              :style="{ top: band.top + 'px', height: band.height + 'px' }"
+              :title="band.label"
+            >
+              <span>{{ band.label }}</span>
+            </div>
             <section v-for="group in months" :key="group.key" class="mb-4">
               <h2 class="title is-5 mb-2">
                 {{ group.month }}
@@ -164,7 +201,7 @@
             <p v-if="!months.length" class="has-text-grey py-5">
               Mit dieser Auswahl gibt es keine Wettkämpfe.
             </p>
-          </template>
+          </div>
 
           <p v-if="lastUpdated" class="is-size-7 has-text-grey mt-4">
             Zuletzt aktualisiert:
@@ -172,17 +209,42 @@
           </p>
         </div>
 
-        <footer class="footer page-footer mt-5 mx-4 mb-4 px-4 py-5">
-          <div class="content has-text-centered">
+        <footer class="footer p-0 kontakt-footer mt-5 mx-4">
+          <section class="section px-0 pt-5 pb-0">
             <p>
-              Hast du Fragen zum Kalender? Oder weißt von Wettkämpfen die hier
-              noch fehlen?<br />
-              Melde dich bitte bei <strong>Stefan</strong>:
-              <a href="tel:004916097048114">📞 0160 970 48 114</a>&nbsp;
-              <a href="mailto:stefan@mathe.is">✉️ stefan@mathe.is</a>
+              Hast du Fragen zum Kalender oder weißt von Wettkämpfen, die hier
+              noch fehlen?
             </p>
-          </div>
+            <p class="mt-4">
+              <strong>Stefan Matheis</strong><br />
+              <a :href="'mailto:' + mailAddress" class="kontakt"
+                ><span>✉️</span
+                ><span
+                  ><span class="nowrap">{{ mailLocal }}@</span><wbr /><span
+                    class="nowrap"
+                    >{{ mailDomain }}</span
+                  ></span
+                ></a
+              ><br />
+              <a href="tel:004916097048114" class="kontakt"
+                ><span>📞</span><span>+49 160 970 48 114</span></a
+              >
+            </p>
+          </section>
+
+          <p class="has-text-right imprint">
+            <a :href="IMPRINT" class="has-text-grey-light">Impressum</a>
+          </p>
         </footer>
+
+        <div class="has-background-black">
+          <a
+            href="https://www.gelungen.es"
+            class="is-block py-5 px-4 has-text-white-bis"
+          >
+            Dieser Kalender ist ein Angebot von <strong>gelungen.es</strong>
+          </a>
+        </div>
       </div>
 
       <div class="column is-hidden-mobile page-map">
@@ -209,6 +271,66 @@
 </template>
 
 <style scoped>
+/* room on the left for the school holiday bands, beside the whole view
+   (beats Bulma's `.columns.is-gapless > .column { padding: 0 !important }`) */
+.columns.is-gapless > .page-list {
+  padding-left: 1.5rem !important;
+}
+.holiday-state {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+  /* as tall as the dropdown, so the tabs don't move when it appears */
+  min-height: 1.875rem;
+}
+.holiday-toggle {
+  position: relative;
+  cursor: pointer;
+}
+/* the checkbox hangs in the left column, where the holiday bands are, so
+   the text lines up with the title, the tabs and the list */
+.holiday-toggle-box {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: -1.5rem;
+  width: 1.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.holiday-toggle-box input {
+  margin: 0;
+  cursor: pointer;
+}
+.holiday-list {
+  position: relative;
+}
+.holiday-band {
+  position: absolute;
+  left: -1.5rem;
+  width: 1.25rem;
+  /* hatched, so it stands apart from the striped competition rows */
+  background: repeating-linear-gradient(135deg, #f0f0f0 0 4px, #e4e4e4 4px 8px);
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: center;
+  pointer-events: none;
+}
+.holiday-band span {
+  /* reads bottom to top, starting at the band's lower end; a label longer
+     than its band runs past the top */
+  writing-mode: vertical-rl;
+  transform: rotate(180deg);
+  white-space: nowrap;
+  color: #6b6b6b;
+  font-size: 0.7rem;
+  font-weight: 600;
+  padding: 0.4rem 0;
+  flex-shrink: 0;
+}
 .page-header {
   display: flex;
   align-items: center;
@@ -240,8 +362,18 @@
 .filter-bar .button {
   margin-bottom: 0.25rem;
 }
-.page-footer {
-  border-radius: 6px;
+.kontakt-footer {
+  background: transparent;
+}
+.imprint {
+  padding: 1.5rem 0 0.25rem;
+}
+.kontakt {
+  display: inline-flex;
+  gap: 0.4em;
+}
+.nowrap {
+  white-space: nowrap;
 }
 .message-body .table {
   background: transparent;
@@ -270,6 +402,8 @@
 </style>
 
 <script setup>
+import { states } from "~/composables/useSchoolHolidays.js";
+
 const kindOptions = [
   { key: "all", label: "Alle" },
   { key: "FSR", label: "Treppenläufe" },
@@ -305,6 +439,12 @@ const { data: competitions, error: competitionsError } = await useFetch(
 );
 
 // a fixed time zone keeps server and browser output identical
+// Das Impressum wird zentral bei Gelungenes gepflegt und gilt für alle Seiten.
+const IMPRINT = "https://www.gelungen.es/impressum";
+
+const mailAddress = "stefan@gelungen.es";
+const [mailLocal, mailDomain] = mailAddress.split("@");
+
 const lastUpdated = computed(() =>
   fetchedAt.value
     ? new Intl.DateTimeFormat("de-DE", {
@@ -364,6 +504,78 @@ const upcomingRegistrations = computed(() =>
     })
     .sort((a, b) => compareBy(a, b, (c) => c.date.registration_opens)),
 );
+
+// school holidays: a band beside the competitions that fall into them
+const {
+  enabled: holidaysEnabled,
+  state: holidayState,
+  holidays,
+  available: holidaysAvailable,
+  init: initHolidays,
+  choose: chooseHolidays,
+} = useSchoolHolidays();
+
+const dayMonth = (date) =>
+  date.substring(8, 10) + "." + date.substring(5, 7) + ".";
+
+// only holidays that at least one listed competition falls into
+const holidayGroups = computed(() =>
+  holidays.value
+    .map((holiday) => ({
+      ...holiday,
+      ids: filteredCompetitions.value
+        .filter(
+          ({ date }) =>
+            date.start.substring(0, 10) <= holiday.end &&
+            date.end.substring(0, 10) >= holiday.start,
+        )
+        .map(({ id }) => id),
+    }))
+    .filter(({ ids }) => ids.length),
+);
+
+const listEl = ref(null);
+const holidayBands = ref([]);
+
+const measureHolidayBands = () => {
+  const list = listEl.value;
+  if (!list) return (holidayBands.value = []);
+  const offset = list.getBoundingClientRect().top;
+  holidayBands.value = holidayGroups.value
+    .map((holiday) => {
+      const rows = holiday.ids
+        .map((id) => list.querySelector(`tr[id="${CSS.escape(id)}"]`))
+        .filter(Boolean)
+        .map((row) => row.getBoundingClientRect());
+      if (!rows.length) return null;
+      const top = Math.min(...rows.map(({ top }) => top)) - offset;
+      const bottom = Math.max(...rows.map(({ bottom }) => bottom)) - offset;
+      return {
+        key: holiday.name + holiday.start,
+        top,
+        height: bottom - top,
+        label: `${holiday.name} (${dayMonth(holiday.start)}–${dayMonth(holiday.end)})`,
+      };
+    })
+    .filter(Boolean);
+};
+
+watch(holidayGroups, () => nextTick(measureHolidayBands));
+
+let listObserver;
+onMounted(() => {
+  initHolidays();
+  listObserver = new ResizeObserver(measureHolidayBands);
+  watch(
+    listEl,
+    (list, previous) => {
+      if (previous) listObserver.unobserve(previous);
+      if (list) listObserver.observe(list);
+    },
+    { immediate: true },
+  );
+});
+onBeforeUnmount(() => listObserver?.disconnect());
 
 useHead({
   title: "Feuerwehr Wettkämpfe",
