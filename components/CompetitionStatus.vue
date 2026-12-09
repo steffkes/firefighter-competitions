@@ -10,7 +10,9 @@
     <span v-if="competition.date.is_canceled" class="tag is-danger is-light"
       >Abgesagt</span
     >
-    <span v-else-if="competition.date.is_draft" class="tag is-light"
+    <span
+      v-else-if="withDraft && competition.date.is_draft"
+      class="tag is-light"
       >Termin vorläufig</span
     >
     <SingleboerseCounter
@@ -40,6 +42,8 @@ const props = defineProps({
   withOpening: { type: Boolean, default: true },
   // rows show the registration line on its own, across both columns
   withRegistration: { type: Boolean, default: true },
+  // list rows show "Termin vorläufig" under the date instead
+  withDraft: { type: Boolean, default: true },
 });
 
 const singleboerse = {
