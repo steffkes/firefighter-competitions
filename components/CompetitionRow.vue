@@ -12,12 +12,18 @@
       <div class="competition-grid">
         <div class="date-cell">
           <CompetitionDate :competition="competition" :with-year="false" />
+          <span
+            v-if="competition.date.is_draft && !competition.date.is_canceled"
+            class="tag is-light draft-tag"
+            >Termin vorläufig</span
+          >
         </div>
         <div>
           <CompetitionName :competition="competition" />
           <CompetitionStatus
             :competition="competition"
             :with-registration="false"
+            :with-draft="false"
           />
         </div>
         <CompetitionRegistration
@@ -60,6 +66,14 @@
 }
 .date-cell :deep(span) {
   white-space: nowrap;
+}
+/* "Termin vorläufig" sits on its own line under the date */
+.draft-tag {
+  display: table;
+  margin: 0.25rem 0 0.25rem auto;
+  height: auto;
+  padding: 0.1em 0.5em;
+  font-size: 0.65rem;
 }
 .is-canceled .competition-name {
   text-decoration: line-through;
