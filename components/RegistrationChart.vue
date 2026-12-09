@@ -56,11 +56,10 @@
       <path :d="line" class="line" />
       <circle :cx="x(last.day)" :cy="y(last.count)" r="4" class="last" />
       <text
-        :x="x(last.day) + 7"
-        :y="y(last.count) + 4"
+        :x="x(last.day) + (atEnd ? -6 : 7)"
+        :y="y(last.count) + (atEnd ? 18 : 4)"
         class="last-label"
-        :text-anchor="x(last.day) > width - 60 ? 'end' : 'start'"
-        :dx="x(last.day) > width - 60 ? -14 : 0"
+        :text-anchor="atEnd ? 'end' : 'start'"
       >
         {{ last.count }}
       </text>
@@ -194,6 +193,10 @@ const area = computed(
   () =>
     `${line.value} L${x(last.value.day)},${y(0)} L${x(props.history[0].day)},${y(0)} Z`,
 );
+
+// at the right edge (past events) the number goes below the point, clear of
+// the "Wettkampf" mark
+const atEnd = computed(() => x(last.value.day) > width.value - 60);
 
 const hovered = ref(null);
 const move = (event) => {

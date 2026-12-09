@@ -83,10 +83,10 @@
     <section v-if="!isPast">
       <h2 class="title is-4 mb-3">Anmeldungen</h2>
 
-      <template v-if="registrations.history.length > 1">
+      <template v-if="history.length > 1">
         <ClientOnly>
           <RegistrationChart
-            :history="registrations.history"
+            :history="history"
             :start="competition.date.start.substring(0, 10)"
             :opens="competition.date.registration_opens?.substring(0, 10)"
           />
@@ -95,7 +95,7 @@
         <p class="is-size-7 has-text-grey mt-1 mb-4">
           Angemeldete Teilnehmende pro Tag, laut Teilnehmerliste der
           Veranstaltung; erfasst seit
-          {{ formatDay(registrations.history[0].day) }}.
+          {{ formatDay(history[0].day) }}.
         </p>
       </template>
 
@@ -150,11 +150,18 @@
     </section>
 
     <!-- past, but nothing in the database (yet) -->
-    <article v-else-if="!results.length" class="message">
-      <div class="message-body">
-        Für diesen Wettkampf liegen (noch) keine Ergebnisse vor.
-      </div>
-    </article>
+    <template v-else-if="!results.length">
+      <article class="message">
+        <div class="message-body">
+          Für diesen Wettkampf liegen (noch) keine Ergebnisse vor.
+        </div>
+      </article>
+      <RegistrationHistory
+        v-if="history.length > 1"
+        :history="history"
+        :competition="competition"
+      />
+    </template>
 
     <section v-else>
       <h2 class="title is-4 mb-3">Ergebnisse</h2>
@@ -237,6 +244,13 @@
           Punkt, um ihn hervorzuheben.
         </p>
       </div>
+
+      <RegistrationHistory
+        v-if="history.length > 1"
+        class="mt-5"
+        :history="history"
+        :competition="competition"
+      />
 
       <h2 class="title is-4 mt-6 mb-3">Rangliste</h2>
       <div v-for="type in types" :key="'table-' + type" class="mb-5">
@@ -359,12 +373,20 @@ const { data: registrations } = await useFetch(
   "/api/competition-registrations/" + competition_id,
   {
     default: () => ({ teams: [], history: [] }),
-    immediate: !isPast.value,
   },
 );
 const people = computed(() =>
   registrations.value.teams.reduce((sum, team) => sum + team.length, 0),
 );
+// the daily counts without scraper outages: a day at 0 between days with
+// participants is a failed fetch, not an empty list; nothing when every
+// day is 0 (the source doesn't publish a count)
+const history = computed(() => {
+  const days = registrations.value.history;
+  if (!days.some(({ count }) => count > 0)) return [];
+  const firstCounted = days.findIndex(({ count }) => count > 0);
+  return days.filter(({ count }, index) => count > 0 || index < firstCounted);
+});
 const participantFilter = ref("");
 const formatDay = (day) => day.split("-").reverse().join(".");
 const filteredTeams = computed(() => {
