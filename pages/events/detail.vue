@@ -257,7 +257,7 @@
 import { formatSeconds, parseDuration, slugify } from "../../util";
 
 definePageMeta({
-  path: "/ergebnisse/:date(\\d{6})-:location-:competition_id(rec\\w+)",
+  path: "/events/:date(\\d{6})-:location-:competition_id(rec\\w+)",
   validate: async ({ params: { competition_id } }) => {
     const competitions = await $fetch("/api/competitions").catch(() => []);
     return competitions.some(({ id }) => competition_id == id);

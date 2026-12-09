@@ -21,6 +21,15 @@ export default {
       path: "/persoenliche-bestzeiten/:name/:year",
       redirect: ({ params }) => ({ name: "personal-results", params }),
     },
+    {
+      // the event pages started out under /ergebnisse/
+      path: "/ergebnisse/:slug(\\d{6}-.+-rec\\w+)",
+      redirect: ({ params, query, hash }) => ({
+        path: "/events/" + params.slug,
+        query,
+        hash,
+      }),
+    },
     ...routes,
   ],
 } satisfies RouterConfig;

@@ -19,11 +19,11 @@ export const slugify = (text) =>
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-+|-+$/g, "");
 
-// the detail page of a competition: /ergebnisse/<yymmdd>-<city>-<airtable id>,
-// the same shape as the result files in the data repository
+// the page of a competition: /events/<yymmdd>-<city>-<airtable id>, the same
+// shape as the result files in the data repository
 export const competitionPath = (competition, highlight = null) => ({
   path:
-    "/ergebnisse/" +
+    "/events/" +
     competition.date.start.substring(2, 10).replace(/-/g, "") +
     "-" +
     (slugify(competition.location?.city) || "wettkampf") +
