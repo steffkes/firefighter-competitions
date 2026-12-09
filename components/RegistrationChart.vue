@@ -122,11 +122,10 @@ const DAY = 24 * 60 * 60 * 1000;
 const time = (day) => Date.parse(day + "T00:00:00Z");
 
 const last = computed(() => props.history.at(-1));
-const from = computed(
-  () => [props.history[0].day, props.opens].filter(Boolean).sort()[0],
-);
-// up to the competition day, so the open stretch until then is visible
-const to = computed(() => [props.start, last.value.day].sort().at(-1));
+// from the first day we have counts for, up to the competition day (for an
+// upcoming event the stretch until then stays empty), never beyond it
+const from = computed(() => props.history[0].day);
+const to = computed(() => props.start);
 
 const x = (day) => {
   const span = Math.max(DAY, time(to.value) - time(from.value));
@@ -179,7 +178,7 @@ const xTicks = computed(() => {
 });
 
 const marks = computed(() => [
-  ...(props.opens
+  ...(props.opens && props.opens >= from.value && props.opens <= to.value
     ? [{ day: props.opens, label: "Anmeldestart", anchor: "start" }]
     : []),
   { day: props.start, label: "Wettkampf", anchor: "end" },

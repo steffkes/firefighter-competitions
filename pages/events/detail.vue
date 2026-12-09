@@ -382,7 +382,9 @@ const people = computed(() =>
 // participants is a failed fetch, not an empty list; nothing when every
 // day is 0 (the source doesn't publish a count)
 const history = computed(() => {
-  const days = registrations.value.history;
+  // counts after the competition day are of no interest
+  const start = competition.value.date.start.substring(0, 10);
+  const days = registrations.value.history.filter(({ day }) => day <= start);
   if (!days.some(({ count }) => count > 0)) return [];
   const firstCounted = days.findIndex(({ count }) => count > 0);
   return days.filter(({ count }, index) => count > 0 || index < firstCounted);
