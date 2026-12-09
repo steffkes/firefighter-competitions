@@ -122,7 +122,7 @@
             <template v-if="result.age_group && result.rank.age_group">
               · {{ result.rank.age_group }}. AK {{ result.age_group }}</template
             >
-            <template v-if="types.length > 1"
+            <template v-if="result.type"
               >· {{ typeLabel(result.type) }}</template
             >
           </span>
@@ -154,7 +154,7 @@
       </p>
 
       <div v-for="type in types" :key="type" class="mb-5">
-        <h3 v-if="types.length > 1" class="title is-5 mb-2">
+        <h3 class="title is-5 mb-2">
           {{ typeLabel(type) }}
         </h3>
         <ClientOnly>
@@ -178,7 +178,7 @@
 
       <h2 class="title is-4 mt-6 mb-3">Rangliste</h2>
       <div v-for="type in types" :key="'table-' + type" class="mb-5">
-        <h3 v-if="types.length > 1" class="title is-5 mb-2">
+        <h3 class="title is-5 mb-2">
           {{ typeLabel(type) }}
         </h3>
         <div class="table-container">

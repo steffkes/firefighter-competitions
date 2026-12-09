@@ -237,7 +237,8 @@ const layout = computed(() => {
       props.results.filter((r) => r.categoryKey == category.key),
     );
     const spread = Math.max(0, ...dots.map((d) => Math.abs(d.dy)));
-    const half = spread + radius.value + 3;
+    // a strip with only a few results still gets some height
+    const half = Math.max(spread + radius.value + 3, 16);
     const hasMarks = dots.some((dot) => dot.result.highlighted);
     // room for a highlight label above the swarm
     const center = (hasMarks ? labelY + 10 : 0) + half;
@@ -294,7 +295,7 @@ const hover = (event, dot, row) => {
   height: 240px;
 }
 .chart-row {
-  margin-bottom: 0.4rem;
+  margin-bottom: 1.25rem;
 }
 .row-head {
   display: flex;
