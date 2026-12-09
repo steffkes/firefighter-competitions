@@ -1,104 +1,132 @@
 <template>
-  <div ref="root" class="results-chart">
-    <svg
-      v-if="width"
-      :width="width"
-      :height="layout.height"
-      :viewBox="`0 0 ${width} ${layout.height}`"
-      role="img"
-      :aria-label="ariaLabel"
-      @mouseleave="hovered = null"
-    >
-      <!-- grid + axis -->
-      <g class="axis">
-        <g v-for="tick in layout.ticks" :key="tick">
+  <div ref="root" class="results-chart" :aria-label="ariaLabel">
+    <template v-if="width">
+      <!-- one strip per category, its legend right above it -->
+      <div v-for="row in layout.rows" :key="row.category" class="chart-row">
+        <div class="row-head">
+          <button
+            class="legend-item row-title"
+            :class="{ 'is-focused': isFocused(row.category) }"
+            :aria-pressed="isFocused(row.category)"
+            title="Nur diese Kategorie betonen"
+            @click="$emit('focus', row.category)"
+          >
+            <span
+              v-if="!row.legend.length"
+              class="swatch"
+              :style="{ background: row.color }"
+            />
+            <strong>{{ row.label }}</strong>
+            <span class="row-count">· {{ row.count }}</span>
+          </button>
+          <button
+            v-for="group in row.legend"
+            :key="group.label"
+            class="legend-item"
+            :class="{ 'is-focused': isFocused(row.category, group) }"
+            :aria-pressed="isFocused(row.category, group)"
+            title="Nur diese Altersklasse betonen"
+            @click="$emit('focus', row.category, group)"
+          >
+            <span class="swatch" :style="{ background: group.color }" />
+            {{ group.label }}
+          </button>
+        </div>
+
+        <svg
+          :width="width"
+          :height="row.height"
+          :viewBox="`0 0 ${width} ${row.height}`"
+          role="img"
+          :aria-label="ariaLabel + ', ' + row.label"
+          @mouseleave="hovered = null"
+        >
           <line
+            v-for="tick in ticks"
+            :key="tick"
             :x1="x(tick)"
             :x2="x(tick)"
             :y1="0"
-            :y2="layout.axisY"
+            :y2="row.height"
             class="grid"
           />
-          <text :x="x(tick)" :y="layout.axisY + 14" text-anchor="middle">
-            {{ formatSeconds(tick, { fraction: 0 }) }}
-          </text>
-        </g>
-      </g>
+          <line
+            :x1="margin.left"
+            :x2="width - margin.right"
+            :y1="row.center"
+            :y2="row.center"
+            class="row-line"
+          />
+          <circle
+            v-for="dot in row.dots"
+            :key="dot.result.key"
+            :cx="dot.x"
+            :cy="row.center + dot.dy"
+            :r="radius"
+            :fill="colorOf(dot.result)"
+            class="dot"
+            :class="{ 'is-dimmed': dot.result.faded }"
+          />
+          <!-- hit targets bigger than the dots -->
+          <circle
+            v-for="dot in row.dots"
+            :key="'hit-' + dot.result.key"
+            :cx="dot.x"
+            :cy="row.center + dot.dy"
+            :r="radius + 3"
+            class="hit"
+            @mouseenter="hover($event, dot, row)"
+            @click="$emit('select', dot.result)"
+          />
 
-      <!-- one strip per category -->
-      <g
-        v-for="row in layout.rows"
-        :key="row.category"
-        :transform="`translate(0, ${row.y})`"
-      >
-        <text class="row-label" :x="margin.left" y="11">
-          {{ row.label }}
-          <tspan class="row-count">· {{ row.count }}</tspan>
-        </text>
-        <line
-          :x1="margin.left"
-          :x2="width - margin.right"
-          :y1="row.center"
-          :y2="row.center"
-          class="row-line"
-        />
-        <circle
-          v-for="dot in row.dots"
-          :key="dot.result.key"
-          :cx="dot.x"
-          :cy="row.center + dot.dy"
-          :r="radius"
-          :fill="colorOf(dot.result)"
-          class="dot"
-          :class="{ 'is-dimmed': dot.result.faded }"
-        />
-        <!-- hit targets bigger than the dots -->
-        <circle
-          v-for="dot in row.dots"
-          :key="'hit-' + dot.result.key"
-          :cx="dot.x"
-          :cy="row.center + dot.dy"
-          :r="radius + 3"
-          class="hit"
-          @mouseenter="hovered = { dot, row }"
-          @click="$emit('select', dot.result)"
-        />
-      </g>
+          <!-- highlighted results on top, labelled above the swarm -->
+          <g v-for="mark in row.marks" :key="'hl-' + mark.dot.result.key">
+            <line
+              :x1="mark.dot.x"
+              :x2="mark.dot.x"
+              :y1="labelY + 4"
+              :y2="mark.cy - radius * 1.7"
+              class="leader"
+            />
+            <circle
+              :cx="mark.dot.x"
+              :cy="mark.cy"
+              :r="radius * 1.7"
+              :fill="colorOf(mark.dot.result)"
+              class="dot is-highlighted"
+              @click="$emit('select', mark.dot.result)"
+            />
+            <text
+              :x="mark.labelX"
+              :y="labelY"
+              :text-anchor="mark.anchor"
+              class="highlight-label"
+            >
+              {{ mark.dot.result.names.join(" & ") || "?" }} ·
+              {{ formatSeconds(mark.dot.result.seconds) }}
+            </text>
+          </g>
+        </svg>
+      </div>
 
-      <!-- highlighted results on top, with a label -->
-      <g v-for="mark in highlightMarks" :key="'hl-' + mark.dot.result.key">
-        <circle
-          :cx="mark.dot.x"
-          :cy="mark.cy"
-          :r="radius * 1.7"
-          :fill="colorOf(mark.dot.result)"
-          class="dot is-highlighted"
-          @click="$emit('select', mark.dot.result)"
-        />
-        <line
-          :x1="mark.dot.x"
-          :x2="mark.dot.x"
-          :y1="mark.labelY + 4"
-          :y2="mark.cy - radius * 1.7"
-          class="leader"
-        />
+      <svg :width="width" height="20" class="axis" aria-hidden="true">
         <text
-          :x="mark.labelX"
-          :y="mark.labelY"
-          :text-anchor="mark.anchor"
-          class="highlight-label"
+          v-for="tick in ticks"
+          :key="tick"
+          :x="x(tick)"
+          y="14"
+          text-anchor="middle"
         >
-          {{ mark.dot.result.names.join(" & ") || "?" }} ·
-          {{ formatSeconds(mark.dot.result.seconds) }}
+          {{ formatSeconds(tick, { fraction: 0 }) }}
         </text>
-      </g>
-    </svg>
+      </svg>
+    </template>
     <div v-else class="results-chart-placeholder" />
 
     <div
       v-if="hovered"
       class="chart-tooltip box p-2"
-      :style="tooltipStyle"
+      :style="hovered.style"
       aria-hidden="true"
     >
       <p class="has-text-weight-semibold">
@@ -132,11 +160,15 @@ import { formatSeconds } from "../util";
 const props = defineProps({
   // normalised results of one type (MPA or OPA), see pages/ergebnisse/detail.vue
   results: { type: Array, required: true },
-  categories: { type: Array, required: true }, // [{ key, label, count }]
+  // [{ key, label, count, color, legend: [{ label, keys, color }] }]
+  categories: { type: Array, required: true },
+  // [min, max] seconds, shared by all charts of the page
+  domain: { type: Array, required: true },
   colorOf: { type: Function, required: true },
+  isFocused: { type: Function, required: true },
   ariaLabel: { type: String, default: "Ergebnisse" },
 });
-defineEmits(["select"]);
+defineEmits(["select", "focus"]);
 
 const root = ref(null);
 const width = ref(0);
@@ -149,21 +181,12 @@ onMounted(() => {
 });
 onBeforeUnmount(() => observer?.disconnect());
 
-const hovered = ref(null);
 const margin = { left: 4, right: 12 };
 const radius = computed(() => (width.value < 600 ? 3.5 : 4.5));
-
-// the axis spans every result of this type, so hiding a category never rescales
-const domain = computed(() => {
-  const values = props.results.map((r) => r.seconds);
-  const min = Math.min(...values);
-  const max = Math.max(...values);
-  const pad = Math.max((max - min) * 0.03, 1);
-  return [Math.max(0, min - pad), max + pad];
-});
+const labelY = 13;
 
 const x = (seconds) => {
-  const [min, max] = domain.value;
+  const [min, max] = props.domain;
   return (
     margin.left +
     ((seconds - min) / (max - min)) * (width.value - margin.left - margin.right)
@@ -172,7 +195,7 @@ const x = (seconds) => {
 
 const niceSteps = [5, 10, 15, 30, 60, 120, 300, 600, 900, 1800, 3600];
 const ticks = computed(() => {
-  const [min, max] = domain.value;
+  const [min, max] = props.domain;
   const wanted = Math.max(3, Math.floor(width.value / 75));
   const step =
     niceSteps.find((s) => (max - min) / s <= wanted) || niceSteps.at(-1);
@@ -208,23 +231,17 @@ const swarm = (results) => {
 };
 
 const layout = computed(() => {
-  if (!width.value) return { rows: [], ticks: [], height: 0, axisY: 0 };
-  let y = 0;
-  const rows = props.categories.map(({ key, label, count }) => {
-    const dots = swarm(props.results.filter((r) => r.categoryKey == key));
+  if (!width.value) return { rows: [] };
+  const rows = props.categories.map((category) => {
+    const dots = swarm(
+      props.results.filter((r) => r.categoryKey == category.key),
+    );
     const spread = Math.max(0, ...dots.map((d) => Math.abs(d.dy)));
-    const half = spread + radius.value + 4;
-    // room for a highlight label above the strip
-    const row = { category: key, label, count, dots, y, center: 36 + half };
-    y += row.center + half + 6;
-    return row;
-  });
-  return { rows, ticks: ticks.value, axisY: y, height: y + 20 };
-});
-
-const highlightMarks = computed(() =>
-  layout.value.rows.flatMap((row) =>
-    row.dots
+    const half = spread + radius.value + 3;
+    const hasMarks = dots.some((dot) => dot.result.highlighted);
+    // room for a highlight label above the swarm
+    const center = (hasMarks ? labelY + 10 : 0) + half;
+    const marks = dots
       .filter((dot) => dot.result.highlighted)
       .map((dot) => {
         const anchor =
@@ -235,24 +252,37 @@ const highlightMarks = computed(() =>
               : "middle";
         return {
           dot,
-          cy: row.y + row.center + dot.dy,
-          // above the swarm, so the label never sits on other dots
-          labelY: row.y + 30,
+          cy: center + dot.dy,
           anchor,
           labelX: dot.x + (anchor == "start" ? -6 : anchor == "end" ? 6 : 0),
         };
-      }),
-  ),
-);
-
-const tooltipStyle = computed(() => {
-  const { dot, row } = hovered.value;
-  const left = Math.min(Math.max(dot.x - 90, 0), width.value - 190);
-  return {
-    left: left + "px",
-    top: row.y + row.center + dot.dy + 14 + "px",
-  };
+      });
+    return {
+      ...category,
+      category: category.key,
+      dots,
+      marks,
+      center,
+      height: center + half,
+    };
+  });
+  return { rows };
 });
+
+const hovered = ref(null);
+const hover = (event, dot, row) => {
+  const box = event.target.getBoundingClientRect();
+  const base = root.value.getBoundingClientRect();
+  const left = Math.min(
+    Math.max(box.left - base.left - 90, 0),
+    width.value - 190,
+  );
+  hovered.value = {
+    dot,
+    row,
+    style: { left: left + "px", top: box.bottom - base.top + 6 + "px" },
+  };
+};
 </script>
 
 <style scoped>
@@ -262,6 +292,39 @@ const tooltipStyle = computed(() => {
 }
 .results-chart-placeholder {
   height: 240px;
+}
+.chart-row {
+  margin-bottom: 0.4rem;
+}
+.row-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0 0.75rem;
+  font-size: 0.85rem;
+}
+.legend-item {
+  background: none;
+  border: 0;
+  padding: 0.1rem 0;
+  cursor: pointer;
+  color: #191919;
+  font: inherit;
+}
+.legend-item.is-focused {
+  text-decoration: underline;
+  font-weight: 700;
+}
+.row-count {
+  margin-left: 0.3em;
+  color: #666;
+}
+.swatch {
+  display: inline-block;
+  width: 0.7em;
+  height: 0.7em;
+  border-radius: 50%;
+  margin-right: 0.3em;
 }
 svg {
   display: block;
@@ -277,15 +340,6 @@ svg {
 }
 .row-line {
   stroke: #e2e2e2;
-}
-.row-label {
-  fill: #191919;
-  font-weight: 600;
-  font-size: 12px;
-}
-.row-count {
-  fill: #666;
-  font-weight: 400;
 }
 .dot {
   stroke: #fff;

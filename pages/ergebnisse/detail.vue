@@ -143,48 +143,15 @@
         Kein Ergebnis für „{{ highlight }}“ gefunden.
       </div>
 
-      <!-- legend, one row per category: the category name hides / shows it,
-           the age groups (when the results have them) carry the colours -->
-      <div class="legend mb-3">
-        <div
-          v-for="category in categories"
-          :key="category.key"
-          class="legend-row"
-          :class="{ 'is-off': hiddenCategories.includes(category.key) }"
-        >
-          <button
-            class="legend-item legend-category"
-            :aria-pressed="!hiddenCategories.includes(category.key)"
-            :title="
-              hiddenCategories.includes(category.key)
-                ? 'Einblenden'
-                : 'Ausblenden'
-            "
-            @click="toggleCategory(category.key)"
-          >
-            <span
-              v-if="!legendGroups(category.key).length"
-              class="swatch"
-              :style="{ background: categoryColor(category.key) }"
-            />
-            {{ category.label }}
-          </button>
-          <template v-if="hasAgeGroups">
-            <button
-              v-for="group in legendGroups(category.key)"
-              :key="group.label"
-              class="legend-item"
-              :class="{ 'is-focused': isFocused(category.key, group) }"
-              :aria-pressed="isFocused(category.key, group)"
-              title="Nur diese Altersklasse betonen"
-              @click="toggleFocus(category.key, group)"
-            >
-              <span class="swatch" :style="{ background: group.color }" />
-              {{ group.label }}
-            </button>
-          </template>
-        </div>
-      </div>
+      <p v-if="focus" class="notification is-light py-2 px-4 mb-3">
+        <button
+          class="delete"
+          aria-label="Auswahl aufheben"
+          @click="focus = null"
+        />
+        Nur <strong>{{ focus.title }}</strong> wird betont, die Rangliste zeigt
+        nur diese Ergebnisse.
+      </p>
 
       <div v-for="type in types" :key="type" class="mb-5">
         <h3 v-if="types.length > 1" class="title is-5 mb-2">
@@ -192,13 +159,12 @@
         </h3>
         <ClientOnly>
           <EventResultsChart
-            :results="
-              byType[type].filter(
-                (r) => !hiddenCategories.includes(r.categoryKey),
-              )
-            "
+            :results="byType[type]"
             :categories="categoriesOf(type)"
+            :domain="domain"
             :color-of="colorOf"
+            :is-focused="isFocused"
+            @focus="toggleFocus"
             :aria-label="'Zeiten ' + typeLabel(type)"
             @select="select"
           />
@@ -231,9 +197,7 @@
             </thead>
             <tbody>
               <tr
-                v-for="(result, index) in byType[type].filter(
-                  (r) => !hiddenCategories.includes(r.categoryKey),
-                )"
+                v-for="(result, index) in byType[type].filter((r) => !r.faded)"
                 :id="'result-' + result.key"
                 :key="result.key"
                 :class="{ 'is-selected': result.highlighted }"
@@ -376,7 +340,8 @@ const results = computed(() =>
         !!focus.value &&
         !(
           (result.category ?? "–") == focus.value.category &&
-          focus.value.keys.includes(result.age_group ?? null)
+          (!focus.value.keys ||
+            focus.value.keys.includes(result.age_group ?? null))
         ),
     }))
     .filter(({ seconds }) => seconds)
@@ -414,23 +379,33 @@ const categories = computed(() =>
     (key) => ({ key, label: categoryLabel(key == "–" ? null : key) }),
   ),
 );
-const hiddenCategories = ref([]);
-const toggleCategory = (key) => {
-  hiddenCategories.value = hiddenCategories.value.includes(key)
-    ? hiddenCategories.value.filter((k) => k != key)
-    : [...hiddenCategories.value, key];
-};
-const visibleCategories = computed(() =>
-  categories.value.filter(({ key }) => !hiddenCategories.value.includes(key)),
-);
+// the categories of one type, each with the legend of its own age groups
 const categoriesOf = (type) =>
-  visibleCategories.value
-    .map((category) => ({
-      ...category,
-      count: byType.value[type].filter((r) => r.categoryKey == category.key)
-        .length,
-    }))
+  categories.value
+    .map((category) => {
+      const inType = byType.value[type].filter(
+        (r) => r.categoryKey == category.key,
+      );
+      const present = new Set(inType.map((r) => r.age_group ?? null));
+      return {
+        ...category,
+        count: inType.length,
+        color: categoryColor(category.key),
+        legend: legendGroups(category.key).filter(({ keys }) =>
+          keys.some((key) => present.has(key)),
+        ),
+      };
+    })
     .filter(({ count }) => count);
+
+// one time axis for MPA and OPA, so both charts can be compared directly
+const domain = computed(() => {
+  const values = results.value.map((r) => r.seconds);
+  const min = Math.min(...values);
+  const max = Math.max(...values);
+  const pad = Math.max((max - min) * 0.03, 1);
+  return [Math.max(0, min - pad), max + pad];
+});
 
 // age groups are ordinal: "M 30" < "M 40" < "M 100", "M50" < "M50+"
 const ageGroups = computed(() =>
@@ -489,13 +464,22 @@ const ageGroupColor = (categoryKey, ageGroup) => {
 };
 const colorOf = (result) => ageGroupColor(result.categoryKey, result.age_group);
 
-// a click on an age group in the legend fades all other results
-const isFocused = (category, group) =>
-  focus.value?.category == category && focus.value?.label == group.label;
-const toggleFocus = (category, group) => {
+// a click on a category or one of its age groups (next to its strip) fades
+// all other results and narrows the ranking down to them
+const isFocused = (category, group = null) =>
+  focus.value?.category == category &&
+  focus.value?.label == (group?.label ?? null);
+const toggleFocus = (category, group = null) => {
   focus.value = isFocused(category, group)
     ? null
-    : { category, label: group.label, keys: group.keys };
+    : {
+        category,
+        label: group?.label ?? null,
+        keys: group?.keys ?? null,
+        title: group
+          ? categoryLabel(category) + " " + group.label
+          : categoryLabel(category),
+      };
 };
 
 const legendGroups = (categoryKey) => {
@@ -579,44 +563,6 @@ useSeoMeta({
   border-radius: 50%;
   margin-right: 0.3em;
   vertical-align: baseline;
-}
-.legend {
-  font-size: 0.85rem;
-}
-.legend-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: baseline;
-  gap: 0.1rem 0.75rem;
-}
-.legend-category {
-  font-weight: 600;
-  min-width: 4.5rem;
-  text-align: left;
-}
-.legend-item.is-focused {
-  font-weight: 700;
-  text-decoration: underline;
-}
-.legend-row.is-off .legend-item {
-  color: #999;
-}
-.legend-row.is-off .legend-category {
-  text-decoration: line-through;
-}
-.legend-row.is-off .swatch {
-  opacity: 0.3;
-}
-.legend-item {
-  background: none;
-  border: 0;
-  padding: 0.15rem 0;
-  cursor: pointer;
-  color: #191919;
-  font: inherit;
-}
-.legend-item.is-static {
-  cursor: default;
 }
 .results-table tbody tr {
   cursor: pointer;
