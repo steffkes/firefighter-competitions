@@ -317,6 +317,64 @@
           </table>
         </div>
       </div>
+
+      <template v-if="Object.keys(individualByType).length">
+        <h2 class="title is-4 mt-6 mb-1">Einzelzeiten</h2>
+        <p class="has-text-grey mb-3">
+          Nicht gewertet, gewertet wird das Team.
+        </p>
+        <div
+          v-for="(times, type) in individualByType"
+          :key="'single-' + type"
+          class="mb-5"
+        >
+          <h3 class="title is-5 mb-2">{{ typeLabel(type) }}</h3>
+          <div class="table-container">
+            <table class="table is-fullwidth is-narrow results-table">
+              <thead>
+                <tr>
+                  <th class="has-text-right">Pl.</th>
+                  <th>Name</th>
+                  <th class="is-hidden-mobile">Team mit</th>
+                  <th>Kat.</th>
+                  <th v-if="times.some((r) => r.age_group)">AK</th>
+                  <th class="has-text-right">Zeit</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr
+                  v-for="(result, index) in times"
+                  :key="result.key"
+                  :class="{ 'is-selected': result.highlighted }"
+                >
+                  <td class="has-text-right">
+                    {{ result.rank.total ?? index + 1 }}.
+                  </td>
+                  <td>
+                    <NuxtLink
+                      :to="{
+                        name: 'personal-results',
+                        params: { name: result.names[0], year },
+                      }"
+                      >{{ result.names[0] }}</NuxtLink
+                    >
+                  </td>
+                  <td class="is-hidden-mobile has-text-grey">
+                    {{ result.mates.join(", ") }}
+                  </td>
+                  <td class="nowrap">{{ result.category ?? "–" }}</td>
+                  <td v-if="times.some((r) => r.age_group)" class="nowrap">
+                    {{ result.age_group ?? "–" }}
+                  </td>
+                  <td class="has-text-right nowrap">
+                    {{ formatSeconds(result.seconds) }}
+                  </td>
+                </tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </template>
     </section>
   </div>
 </template>
@@ -441,7 +499,31 @@ const typeLabel = (type) => typeLabels[type] ?? type;
 // { category, label, keys } of the age group picked in the legend
 const focus = ref(null);
 
-const results = computed(() =>
+// some events rank teams of three or more (e.g. SkyRun Frankfurt) and also
+// publish each member's own time: when every single time of a type belongs
+// to a member of one of its teams, the teams are the ranking and the single
+// times are only shown for information
+const teamScoredTypes = computed(() => {
+  const types = new Set();
+  const raw = rawResults.value || [];
+  for (const type of new Set(raw.map((r) => r.type))) {
+    const ofType = raw.filter((r) => r.type == type);
+    const singles = ofType.filter((r) => r.names.length == 1);
+    const teams = ofType.filter((r) => r.names.length >= 3);
+    const members = new Set(teams.flatMap((r) => r.names));
+    if (
+      singles.length &&
+      teams.length &&
+      singles.length == teams.reduce((sum, r) => sum + r.names.length, 0) &&
+      singles.every((r) => members.has(r.names[0]))
+    ) {
+      types.add(type);
+    }
+  }
+  return types;
+});
+
+const allResults = computed(() =>
   (rawResults.value || [])
     .map((result, index) => ({
       ...result,
@@ -460,8 +542,35 @@ const results = computed(() =>
         ),
     }))
     .filter(({ seconds }) => seconds)
+    .map((result) => ({
+      ...result,
+      individual:
+        teamScoredTypes.value.has(result.type) && result.names.length == 1,
+    }))
     .sort((a, b) => a.seconds - b.seconds),
 );
+const results = computed(() => allResults.value.filter((r) => !r.individual));
+
+// the members' own times of team-scored types, with their team mates
+const individualByType = computed(() => {
+  const byType = {};
+  for (const result of allResults.value.filter((r) => r.individual)) {
+    // by bib ("648-1" belongs to "648"); without one by name, which is
+    // ambiguous for someone who ran in several teams
+    const teamBib = result.bib?.includes("-") ? result.bib.split("-")[0] : null;
+    const team =
+      (teamBib &&
+        results.value.find((r) => r.type == result.type && r.bib == teamBib)) ||
+      results.value.find(
+        (r) => r.type == result.type && r.names.includes(result.names[0]),
+      );
+    (byType[result.type] ||= []).push({
+      ...result,
+      mates: team ? team.names.filter((name) => name != result.names[0]) : [],
+    });
+  }
+  return byType;
+});
 
 const highlighted = computed(() => results.value.filter((r) => r.highlighted));
 
