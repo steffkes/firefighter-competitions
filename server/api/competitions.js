@@ -13,6 +13,10 @@ const query = async (client, sql) => {
 
 // Participant counts and remaining slots change more often than the
 // Airtable data, so they are cached for an hour on their own.
+// swr is off: Nitro's default (serve the stale entry, refresh in the
+// background) never finished on Vercel, where the function is frozen once the
+// response is sent, so the counts stayed stale for days. Without swr an
+// expired entry is fetched again within the request that finds it expired.
 // A failed connection throws and is not cached; a failed query is served
 // for this request but not cached either.
 const fetchDatabaseData = defineCachedFunction(
@@ -63,6 +67,7 @@ ORDER BY competition_id, label NULLS FIRST`,
   {
     name: "competitions-database",
     maxAge: 60 * 60,
+    swr: false,
     getKey: () => "all",
     validate: (entry) => entry.value?.complete === true,
   },
