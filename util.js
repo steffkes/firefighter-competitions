@@ -1,5 +1,15 @@
+// dates are shown as they are in Germany, on the server (UTC) as well as in
+// every browser, so server and browser render the same day
+export const TIME_ZONE = "Europe/Berlin";
+
+// the calendar day in Germany as "YYYY-MM-DD": Airtable stores date-times in
+// UTC, so midnight on 01.01. arrives as "…-12-31T23:00:00.000Z"
+export const localDay = (date = new Date()) =>
+  new Date(date).toLocaleDateString("sv-SE", { timeZone: TIME_ZONE });
+
 export const formatDate = (date, { withYear = true } = {}) =>
   new Date(date).toLocaleDateString("de-DE", {
+    timeZone: TIME_ZONE,
     weekday: "short",
     month: "2-digit",
     day: "2-digit",

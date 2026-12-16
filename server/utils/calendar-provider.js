@@ -1,6 +1,7 @@
 import { fetchCompetitions } from "./competitions.js";
 import ical from "ical-generator";
 import { add, parseISO as parse } from "date-fns";
+import { localDay } from "~/util.js";
 
 export default async (variant, apiKey) => {
   const calendar = ical({
@@ -55,13 +56,17 @@ export default async (variant, apiKey) => {
     };
 
     // reminder that registrations opens
+    // Airtable stores it in UTC (midnight on 01.01. is "…-12-31T23:00:00.000Z"),
+    // the all-day reminder belongs on the day in Germany
     const regOpenDate = parse(competition.date.registration_opens);
     if (regOpenDate instanceof Date && !isNaN(regOpenDate)) {
+      // UTC midnight, ical-generator writes all-day dates from the UTC fields
+      const regOpenDay = new Date(localDay(regOpenDate));
       calendar.createEvent({
         ...event,
         id: event.id + "~RO",
-        start: parse(competition.date.registration_opens),
-        end: parse(competition.date.registration_opens),
+        start: regOpenDay,
+        end: regOpenDay,
         summary: "⏰ " + competition.name,
         description: "Ameldung öffnet heute!",
       });

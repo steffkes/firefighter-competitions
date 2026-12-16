@@ -403,6 +403,7 @@
 
 <script setup>
 import { states } from "~/composables/useSchoolHolidays.js";
+import { localDay } from "~/util.js";
 
 const kindOptions = [
   { key: "all", label: "Alle" },
@@ -417,7 +418,7 @@ const kindLabel = computed(
 const showMap = ref(false);
 const activeModal = ref(false);
 
-const today = () => new Date().toISOString().substring(0, 10);
+const today = () => localDay();
 
 const isPast = (competition) =>
   today() > new Date(competition.date.end).toISOString().substring(0, 10);
@@ -498,7 +499,7 @@ const upcomingRegistrations = computed(() =>
   filteredCompetitions.value
     .filter(({ date: { registration_opens, is_canceled } }) => {
       if (!registration_opens || is_canceled) return false;
-      const opens = new Date(registration_opens.substring(0, 10));
+      const opens = new Date(localDay(registration_opens));
       const days = (opens - new Date(today())) / (1000 * 60 * 60 * 24);
       return days >= 0 && days < 7 * 4;
     })

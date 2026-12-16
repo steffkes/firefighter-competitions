@@ -1,7 +1,9 @@
+import { localDay } from "./util";
+
 // below this many places left, an event counts as nearly full
 export const FEW_SLOTS = 20;
 
-const today = () => new Date().toISOString().substring(0, 10);
+const today = () => localDay();
 
 export const places = (amount) =>
   amount === 1 ? "1 Platz" : `${amount} Plätze`;
@@ -12,7 +14,7 @@ export const registrationStatus = (competition) => {
   const { date } = competition;
   if (date.is_canceled || date.end.substring(0, 10) < today()) return null;
 
-  const opens = date.registration_opens?.substring(0, 10);
+  const opens = date.registration_opens && localDay(date.registration_opens);
   const count = competition.participants?.count || null;
 
   if (opens && opens > today()) {
